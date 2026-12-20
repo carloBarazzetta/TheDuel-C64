@@ -155,7 +155,13 @@ l_0872          lda sid_init,x                 ; 0872
 ; 29 valori iniziali dei registri SID
 sid_init        .byte $00,$00,$00,$02,$00,$00,$40,$00 ; 0880  ...b..@.
                 .byte $00,$00,$00,$00,$44,$b4,$00,$00 ; 0888  ....D...
-                .byte $00,$00,$00,$00,$fa,$00,$90,$82 ; 0890  ........
+                .byte $00,$00,$00,$00,$fa,$00,$90 ; 0890  .......
+                .if NEWVER
+                .byte $00
+                .cerror * != $0898, "modifica di lunghezza sbagliata"
+                .else
+                .byte $82                      ; 0897  .
+                .endif
 d_0898          .byte $3f,$00,$00,$00,$00,$00,$00,$00 ; 0898  ?.......
                 .byte $ea,$ea,$ea,$ea,$ea,$ea,$ea,$ea ; 08A0  ........
                 .byte $ea,$ea,$ea,$ea,$ea,$ea,$ea,$ea ; 08A8  ........
@@ -167,6 +173,13 @@ d_0898          .byte $3f,$00,$00,$00,$00,$00,$00,$00 ; 0898  ?.......
                 .byte $ea,$ea,$ea,$ea,$ea,$ea,$ea,$ea ; 08D8  ........
                 .byte $ea,$ea,$ea,$ea,$ea,$ea,$ea,$ea ; 08E0  ........
                 .byte $ea,$ea,$ea,$ea,$ea,$ea,$ea,$ea ; 08E8  ........
+                .if NEWVER
+irq_music
+                .include "music.asm"
+                .cerror * > $0c60, "musica troppo lunga"
+                .fill $0c60 - *, $ea
+                .cerror * != $0c60, "modifica di lunghezza sbagliata"
+                .else
 
 ; routine IRQ: player musicale
 irq_music       dec mus_v1_timer               ; 08F0
@@ -321,6 +334,7 @@ mus_v2_hi       .byte $07,$06,$08,$08,$09,$0b,$07,$06 ; 0B60  gfhhikgf
                 .byte $21,$23,$23,$23,$23,$23,$23,$23 ; 0C48  !#######
                 .byte $23,$23,$27,$2c,$27,$2c,$2c,$2c ; 0C50  ##',',,,
                 .byte $2c,$2c,$2c,$2c,$2c,$2c,$00,$00 ; 0C58  ,,,,,,..
+                .endif
 
 ; inizio di un round: schermo spento, registri VIC, campo ridisegnato
 round_init      nop                            ; 0C60

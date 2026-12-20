@@ -80,6 +80,10 @@ NAMES = {
 JOY2_READS = [0x0F60, 0x0F8C, 0x0FA0, 0x0FB8, 0x0FD0, 0x1040, 0x104B, 0x10F3, 0x1133, 0x1163, 0x1250, 0x1910]
 PATCHES = {a: (3, ["jsr joy2_read"]) for a in JOY2_READS}   # joystick 2 vero oppure del computer
 PATCHES.update({
+    0x0897: (1, [".byte $00"]),                             # SID: nessuna voce passa dal filtro
+    0x08F0: (0x0C60 - 0x08F0, ['.include "music.asm"',      # nuova colonna sonora al posto del vecchio player
+                               '.cerror * > $0c60, "musica troppo lunga"',
+                               ".fill $0c60 - *, $ea"]),
     0x1075: (3, ["jmp ai_hook"]),                           # a ogni giro del ciclo: decisioni del computer
     0x18AE: (3, ["jmp splash_menu"]),                       # fine partita: si torna al menu
     0x1A85: (0x1F40 - 0x1A85, ['.include "newcode.asm"',    # spazio libero: codice nuovo

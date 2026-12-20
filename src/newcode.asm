@@ -332,6 +332,11 @@ splash_menu     sei
                 sta $d017               ; sprite a doppia altezza
                 sta $d01d               ; e doppia larghezza
                 jsr draw_label
+                lda #$00
+                sta $d417               ; nessun filtro
+                lda #$0f
+                sta SID_VOLUME
+                cli                     ; la musica (routine IRQ) suona anche nel menu
                 lda #$3b                ; schermo acceso, modo bitmap
                 sta VIC_CTRL1
                 lda #$ff
@@ -363,6 +368,7 @@ menu_wait       jsr joy_release
                 jmp menu_wait
 
 menu_start      jsr joy_release
+                sei
                 lda #0
                 sta VIC_SPR_ENA
                 sta VIC_CTRL1
