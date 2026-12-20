@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Cos'è questa cartella
 
-Progetto di rinnovo di **The Duel**, gioco per Commodore 64 scritto nel 1985 da Carlo e Lorenzo Barazzetta (C&L). Il sorgente assembly originale non esiste più: si lavora sul disassemblato ricavato dall'immagine disco. Non c'è un repository git.
+Progetto di rinnovo di **The Duel**, gioco per Commodore 64 scritto nel 1985 da Carlo e Lorenzo Barazzetta (C&L). Il sorgente assembly originale non esiste più: si lavora sul disassemblato ricavato dall'immagine disco. Il repository è su GitHub, privato: `carloBarazzetta/TheDuel-C64`.
 
 ## Comandi
 
@@ -28,6 +28,8 @@ VICE è in `D:\App\GTK3VICE-win64\bin` (non sul PATH): `x64sc.exe` è l'emulator
 - Agganci nel gioco: ogni `LDA $DC00` diventa `JSR joy2_read`; il ciclo principale passa da `ai_hook`; avvio e fine partita vanno a `splash_menu`.
 - Il menu si usa solo col joystick in porta 1 (su/giù o sinistra/destra per scegliere, fuoco per partire): due giocatori, oppure contro il computer easy/medium/hard. Il computer è sempre il giocatore 2 (destra).
 - Non ancora fatto: nuova colonna sonora.
+
+`build/` e `tools/64tass/` non sono nel repository. Su una macchina nuova 64tass va scaricato da SourceForge (progetto `tass64`, versione 1.60.3243) e `64tass.exe` messo in `tools/64tass/`.
 
 ## Disassemblato
 
