@@ -85,6 +85,8 @@ PATCHES.update({
     0x1A85: (0x1F40 - 0x1A85, ['.include "newcode.asm"',    # spazio libero: codice nuovo
                                '.cerror * > $1f40, "codice nuovo troppo lungo"',
                                ".fill $1f40 - *, 0"]),
+    0x1A51: (41, [".fill 18, $20", ".byte $8d",             # crediti: via e citta' sostituite da spazi
+                  ".fill 21, $20", ".byte $8d"]),           # (indirizzo privato degli autori)
     0x1FC3: (13, ["jsr splash_install", ".fill 10, $ea"]),  # all'avvio: sistema i dati della splash
     0x1FFD: (3, ["jmp splash_menu"]),                       # all'avvio: splash e menu invece del gioco
 })
