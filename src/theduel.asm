@@ -1976,23 +1976,13 @@ credits_text    .byte $8d,$54,$48,$45,$20,$44,$55,$45 ; 1A20  .THE DUE
                 .byte $4c,$4f,$20,$26,$20,$4c,$4f,$52 ; 1A38  LO & LOR
                 .byte $45,$4e,$5a,$4f,$20,$20,$42,$41 ; 1A40  ENZO  BA
                 .byte $52,$41,$5a,$5a,$45,$54,$54,$41 ; 1A48  RAZZETTA
-                .byte $8d                      ; 1A50  .
-                .if NEWVER
-                .fill 18, $20
-                .byte $8d
-                .fill 21, $20
-                .byte $8d
-                .cerror * != $1a7a, "modifica di lunghezza sbagliata"
-                .else
-                .byte $56,$49,$41,$20,$20,$53,$2e,$20 ; 1A51  VIA  S. 
-                .byte $43,$45,$43,$49,$4c,$49,$41,$20 ; 1A59  CECILIA 
-                .byte $20,$34,$8d,$32,$30,$30,$36,$31 ; 1A61   4.20061
-                .byte $20,$20,$43,$41,$52,$55,$47,$41 ; 1A69    CARUGA
-                .byte $54,$45,$20,$20,$28,$4d,$49,$29 ; 1A71  TE  (MI)
-                .byte $8d                      ; 1A79  .
-                .endif
-                .byte $49,$54,$41,$4c,$59,$8d,$31,$39 ; 1A7A  ITALY.19
-                .byte $38,$35,$8d              ; 1A82  85.
+                .byte $8d,$56,$49,$41,$20,$20,$53,$2e ; 1A50  .VIA  S.
+                .byte $20,$43,$45,$43,$49,$4c,$49,$41 ; 1A58   CECILIA
+                .byte $20,$20,$34,$8d,$32,$30,$30,$36 ; 1A60    4.2006
+                .byte $31,$20,$20,$43,$41,$52,$55,$47 ; 1A68  1  CARUG
+                .byte $41,$54,$45,$20,$20,$28,$4d,$49 ; 1A70  ATE  (MI
+                .byte $29,$8d,$49,$54,$41,$4c,$59,$8d ; 1A78  ).ITALY.
+                .byte $31,$39,$38,$35,$8d      ; 1A80  1985.
                 .if NEWVER
 free_area
                 .include "newcode.asm"
