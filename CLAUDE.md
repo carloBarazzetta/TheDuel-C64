@@ -27,6 +27,7 @@ VICE è in `D:\App\GTK3VICE-win64\bin` (non sul PATH): `x64sc.exe` è l'emulator
 - `src/newdata.asm` (scritto a mano) accoda da `$3000` l'immagine Koala scelta con `SPLASH_FILE`. All'avvio viene spostata: bitmap a `$6000`, matrice a `$5C00`, colori copiati a `$3000`; gli sprite della scritta del menu stanno a `$5800`.
 - Agganci nel gioco: ogni `LDA $DC00` diventa `JSR joy2_read`; il ciclo principale passa da `ai_hook`; avvio e fine partita vanno a `splash_menu`.
 - Il menu si usa solo col joystick in porta 1 (su/giù o sinistra/destra per scegliere, fuoco per partire): due giocatori, oppure contro il computer easy/medium/hard. Il computer è sempre il giocatore 2 (destra).
+- I crediti nascosti dell'originale (`credits_text`, `$1A20`) riportano l'indirizzo postale degli autori del 1985. **Va lasciato com'è anche nella nuova versione**: è una scelta dell'utente, che lo considera una prova in più della paternità del gioco.
 - Non ancora fatto: nuova colonna sonora.
 
 `build/` e `tools/64tass/` non sono nel repository. Su una macchina nuova 64tass va scaricato da SourceForge (progetto `tass64`, versione 1.60.3243) e `64tass.exe` messo in `tools/64tass/`.
