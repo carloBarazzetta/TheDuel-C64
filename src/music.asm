@@ -2,20 +2,22 @@
 ; THE DUEL - nuova colonna sonora (2026), inclusa da theduel.asm al posto del
 ; player originale ($08F0-$0C5F) quando si assembla con NEWVER=1.
 ;
-; Brano originale in stile ballata western, 32 battute in sol maggiore:
-;   voce 2 = melodia "fischiata" (onda triangolare con vibrato ritardato)
-;   voce 1 = accompagnamento pizzicato basso/accordo, a passo di cavallo
+; Brano originale in stile "spaghetti western", 16 battute in re minore:
+;   voce 2 = fischio: onda triangolare acuta, attacco "strisciato" dal basso
+;            e vibrato ampio che parte sulle note tenute
+;   voce 1 = accompagnamento che alterna tre strumenti: basso pizzicato,
+;            colpi di batteria (rumore) al galoppo, campana a inizio frase
 ; La voce 3 non viene mai toccata: serve al gioco per gli spari e per i
 ; numeri casuali.
 ;
 ; Il player e' la routine IRQ (timer CIA, circa 61 volte al secondo).
-; Unita' di tempo = una croma = TEMPO interrupt.
+; Unita' di tempo = una semicroma = TEMPO interrupt; una battuta = 16 unita'.
 ; ============================================================================
 
-TEMPO           = 18            ; interrupt per croma (18 = circa 102 semiminime al minuto)
-GATE_OFF_AT     = 4             ; interrupt prima della croma successiva in cui si chiude la nota
-VIB_DELAY       = 16            ; interrupt di nota ferma prima che parta il vibrato
-BARS            = 32
+TEMPO           = 8             ; interrupt per semicroma (8 = circa 114 semiminime al minuto)
+GATE_OFF_AT     = 2             ; interrupt prima dell'unita' successiva in cui si chiudono le note
+VIB_DELAY       = 14            ; interrupt di nota tenuta prima che parta il vibrato
+BEND            = 4             ; durata in interrupt della "strisciata" iniziale del fischio
 
 ; ---------------------------------------------------------------------------
 irq_music_new   dec mus_tempo
@@ -23,100 +25,109 @@ irq_music_new   dec mus_tempo
                 lda mus_tempo
                 cmp #GATE_OFF_AT
                 bne +
-                lda #$40                ; chiude la nota dell'accompagnamento
+                lda acc_ctrl            ; chiude la nota dell'accompagnamento
+                and #$fe
                 sta SID_V1_CTRL
                 lda mel_dur
                 cmp #1
                 bne +
-                lda #$10                ; ultima croma della nota: chiude anche il fischio
+                lda #$10                ; ultima unita' della nota: chiude anche il fischio
                 sta SID_V2_CTRL
-+               jmp mus_vibrato
++               jmp mus_fx
 
 mus_unit        lda #TEMPO
                 sta mus_tempo
-                ; --- accompagnamento: una nota per croma, dallo schema dell'accordo della battuta
+                ; --- accompagnamento: lo schema della battuta dice quale strumento suona
                 ldx mus_bar
-                lda mus_chords,x
+                lda bar_root,x
+                sta acc_root
+                lda bar_pat,x
                 clc
                 adc mus_step
                 tax
-                ldy mus_patterns,x
+                lda acc_patterns,x
+                beq acc_done            ; 0 = lascia risuonare
+                tax                     ; X = strumento
+                lda ins_noff,x
+                bmi acc_noise
+                clc
+                adc acc_root            ; strumento intonato: nota dell'accordo
+                tay
                 lda freq_lo-1,y
                 sta SID_V1_FREQ_LO
                 lda freq_hi-1,y
                 sta SID_V1_FREQ_HI
-                lda #$00
-                sta $d402               ; ampiezza dell'impulso
-                sta $d406               ; sustain 0: suono pizzicato
-                lda #$08
+                bne acc_env
+acc_noise       lda #0                  ; batteria: rumore ad altezza fissa
+                sta SID_V1_FREQ_LO
+                lda ins_nfreq,x
+                sta SID_V1_FREQ_HI
+acc_env         lda #$00
+                sta $d402               ; impulso stretto: suono "pizzicato"
+                lda #$04
                 sta $d403
-                lda #$09
-                sta $d405               ; attacco immediato, decadimento medio
-                lda #$41
+                lda ins_ad,x
+                sta $d405
+                lda ins_sr,x
+                sta $d406
+                lda ins_ctrl,x
+                sta acc_ctrl
                 sta SID_V1_CTRL
-                inc mus_step
+acc_done        inc mus_step
                 lda mus_step
-                cmp #8
-                bne mus_melody
-                lda #0
+                and #15
                 sta mus_step
+                bne mus_melody
                 inc mus_bar
                 lda mus_bar
-                cmp #BARS
-                bne mus_melody
-                lda #0
+                and #15
                 sta mus_bar
                 ; --- melodia
 mus_melody      dec mel_dur
-                bne mus_vibrato
-mel_fetch       ldx mel_pos
+                bne mus_fx
+                ldx mel_pos
                 lda mel_data,x
                 cmp #$ff
                 bne +
-                lda #0                  ; fine del brano: da capo
-                sta mel_pos
-                lda #>(mel_data+1)
-                sta mel_dur_op+2
-                lda #>mel_data
-                sta mel_fetch+5
-                bne mel_fetch
+                ldx #0                  ; fine del brano: da capo
+                lda mel_data
 +               tay
-mel_dur_op      lda mel_data+1,x
+                lda mel_data+1,x
                 sta mel_dur
                 inx
                 inx
                 stx mel_pos
-                bne +
-                inc mel_fetch+5         ; pagina successiva dei dati della melodia
-                inc mel_dur_op+2
-+               cpy #0
+                cpy #0
                 bne +
                 lda #$10                ; pausa
                 sta SID_V2_CTRL
                 bne mus_exit
 +               lda freq_lo-1,y
                 sta mel_flo
-                sta SID_V2_FREQ_LO
                 lda freq_hi-1,y
                 sta mel_fhi
-                sta SID_V2_FREQ_HI
-                lda #$58
+                lda #$48
                 sta $d40c               ; attacco morbido
-                lda #$c9
+                lda #$ca
                 sta $d40d               ; sustain alto, rilascio dolce
-                lda #$11
-                sta SID_V2_CTRL         ; onda triangolare
+                lda #BEND
+                sta mel_bend
                 lda #0
                 sta vib_t
                 sta vib_phase
-mus_exit        jmp KERNAL_IRQ_EXIT
-
-                ; --- vibrato del fischio: parte dopo VIB_DELAY, circa 5 oscillazioni al secondo
-mus_vibrato     lda vib_t
+                lda #$11
+                sta SID_V2_CTRL         ; onda triangolare
+                ; --- effetti del fischio, a ogni interrupt
+mus_fx          ldx mel_bend
+                beq mus_vib
+                dec mel_bend            ; strisciata: parte circa un semitono sotto e sale
+                jsr mus_shift
+                jmp mus_sub
+mus_vib         lda vib_t
                 cmp #VIB_DELAY
                 bcs +
                 inc vib_t
-                bne mus_exit
+                bne mus_base
 +               ldx vib_phase
                 inx
                 cpx #12
@@ -124,140 +135,144 @@ mus_vibrato     lda vib_t
                 ldx #0
 +               stx vib_phase
                 lda vib_tab,x
-                bmi vib_down
-                cmp #2                  ; carry = profondita' doppia
-                lda mel_fhi
-                bcc +
-                asl a
-+               ldy vib_tab,x
-                bne +
-                lda #0
-+               clc
-                adc mel_flo
+                beq mus_base
+                pha
+                and #$7f
+                tax
+                dex
+                jsr mus_shift
+                pla
+                bmi mus_sub
+                lda mel_flo             ; nota + scostamento
+                clc
+                adc mus_tmp
                 sta SID_V2_FREQ_LO
                 lda mel_fhi
-                adc #0
+                adc mus_tmp+1
+                sta SID_V2_FREQ_HI
+mus_exit        jmp KERNAL_IRQ_EXIT
+mus_sub         lda mel_flo             ; nota - scostamento
+                sec
+                sbc mus_tmp
+                sta SID_V2_FREQ_LO
+                lda mel_fhi
+                sbc mus_tmp+1
                 sta SID_V2_FREQ_HI
                 jmp KERNAL_IRQ_EXIT
-vib_down        cmp #$ff                ; carry = profondita' singola
-                lda mel_fhi
-                bcs +
-                asl a
-+               sta vib_tmp
-                lda mel_flo
-                sec
-                sbc vib_tmp
+mus_base        lda mel_flo
                 sta SID_V2_FREQ_LO
                 lda mel_fhi
-                sbc #0
                 sta SID_V2_FREQ_HI
                 jmp KERNAL_IRQ_EXIT
 
-; scostamento del vibrato in multipli del byte alto della frequenza (circa 0,4% l'uno)
-vib_tab         .char 0, 1, 2, 2, 1, 0, 0, -1, -2, -2, -1, 0
+; mus_tmp = byte alto della frequenza moltiplicato per 2^X: ogni unita' vale circa lo 0,4% della nota
+mus_shift       lda #0
+                sta mus_tmp+1
+                lda mel_fhi
+-               dex
+                bmi +
+                asl a
+                rol mus_tmp+1
+                jmp -
++               sta mus_tmp
+                rts
+
+; vibrato: 12 passi per oscillazione (circa 5 al secondo). Bit 7 = sotto la nota,
+; valore = ampiezza (1 = 0,4%, 2 = 0,8%, 3 = 1,6%), 0 = nota esatta
+vib_tab         .byte 0, 2, 3, 3, 2, 0, 0, $82, $83, $83, $82, 0
 
 mus_tempo       .byte 1
 mus_bar         .byte 0
 mus_step        .byte 0
+acc_root        .byte 0
+acc_ctrl        .byte 0
 mel_pos         .byte 0
 mel_dur         .byte 1
 mel_flo         .byte 0
 mel_fhi         .byte 0
+mel_bend        .byte 0
 vib_t           .byte 0
 vib_phase       .byte 0
-vib_tmp         .byte 0
+mus_tmp         .word 0
 
 ; ---------------------------------------------------------------------------
-; Tabella delle frequenze SID (PAL), da do2 a mi6. Nota n (1 = do2) -> freq[n-1].
+; Tabella delle frequenze SID (PAL), da do2 a fa7. Nota n (1 = do2) -> freq[n-1].
 ; ---------------------------------------------------------------------------
-NOTES           = 53
+NOTES           = 66
 sid_freqs       = round(440.0 * 2.0 ** ((range(NOTES) - 33) / 12.0) * 16777216.0 / 985248.0)
 freq_lo         .byte <sid_freqs
 freq_hi         .byte >sid_freqs
 
 ; nomi delle note: ottava 2 = da 1 a 12, ottava 3 = da 13 a 24, ...
 nR   = 0                        ; pausa
-nE2  = 5
+nC2  = 1
+nD2  = 3
+nF2  = 6
 nG2  = 8
 nA2  = 10
-nB2  = 12
-nC3  = 13
-nD3  = 15
-nE3  = 17
-nG3  = 20
-nA3  = 22
-nB3  = 24
-nC4  = 25
-nD4  = 27
-nE4  = 29
-nFs4 = 31
-nD5  = 39
-nE5  = 41
-nFs5 = 43
-nG5  = 44
-nA5  = 46
-nB5  = 48
-nC6  = 49
+nBb2 = 11
 nD6  = 51
-nE6  = 53
+nF6  = 54
+nG6  = 56
+nA6  = 58
+nBb6 = 59
+nC7  = 61
+nCs7 = 62
+nD7  = 63
+nE7  = 65
+nF7  = 66
 
 ; ---------------------------------------------------------------------------
-; Accompagnamento: per ogni accordo, le 8 crome della battuta
-; (basso, accordo, quinta bassa, accordo, ...).
+; Strumenti dell'accompagnamento (voce 1). Indice 0 non usato.
 ; ---------------------------------------------------------------------------
-mus_patterns
-pat_g           .byte nG2, nB3, nD3, nB3, nG2, nD4, nD3, nB3
-pat_c           .byte nC3, nE4, nG2, nE4, nC3, nC4, nG2, nE4
-pat_d           .byte nD3, nFs4, nA2, nFs4, nD3, nA3, nA2, nFs4
-pat_em          .byte nE2, nG3, nB2, nG3, nE2, nB3, nB2, nG3
-pat_am          .byte nA2, nC4, nE3, nC4, nA2, nE4, nE3, nC4
+iBASS  = 1                      ; basso pizzicato sulla fondamentale dell'accordo
+iFIFTH = 2                      ; basso sulla quinta
+iTICK  = 3                      ; colpetto secco (zoccoli)
+iDRUM  = 4                      ; colpo di tamburo
+iBELL  = 5                      ; campana, sulla quinta tre ottave e mezzo sopra
 
-cG  = pat_g - mus_patterns
-cC  = pat_c - mus_patterns
-cD  = pat_d - mus_patterns
-cEm = pat_em - mus_patterns
-cAm = pat_am - mus_patterns
+ins_ctrl        .byte 0, $41, $41, $81, $81, $11    ; forma d'onda + gate
+ins_ad          .byte 0, $0a, $0a, $02, $07, $0b    ; attacco/decadimento
+ins_sr          .byte 0, $08, $08, $00, $05, $0b    ; sustain/rilascio
+ins_noff        .byte 0, 0, 7, $ff, $ff, 43         ; semitoni sopra la fondamentale ($ff = rumore)
+ins_nfreq       .byte 0, 0, 0, $50, $12, 0          ; altezza del rumore
 
-; accordo di ciascuna delle 32 battute
-mus_chords      .byte cG, cG, cC, cG, cG, cEm, cD, cD       ; A
-                .byte cG, cG, cC, cG, cEm, cD, cG, cG       ; A'
-                .byte cC, cC, cG, cG, cAm, cAm, cD, cD      ; B
-                .byte cG, cG, cC, cG, cEm, cD, cG, cG       ; A'
+; Schemi ritmici di una battuta (16 semicrome), al galoppo
+acc_patterns
+pat_gallop      .byte iBASS, 0, iTICK, iTICK, iDRUM, 0, iTICK, iTICK
+                .byte iFIFTH, 0, iTICK, iTICK, iDRUM, 0, iTICK, iTICK
+pat_bell        .byte iBELL, 0, 0, 0, iDRUM, 0, iTICK, iTICK
+                .byte iBASS, 0, iTICK, iTICK, iDRUM, 0, iTICK, iTICK
+
+pG = pat_gallop - acc_patterns
+pB = pat_bell - acc_patterns
+
+; per ciascuna delle 16 battute: fondamentale dell'accordo e schema ritmico
+;                     Rem   Rem   Do    Rem   Rem   Fa    Do    La
+bar_root        .byte nD2,  nD2,  nC2,  nD2,  nD2,  nF2,  nC2,  nA2
+;                     Rem   Rem   Sib   Fa    Solm  La    Rem   Rem
+                .byte nD2,  nD2,  nBb2, nF2,  nG2,  nA2,  nD2,  nD2
+bar_pat         .byte pB, pG, pG, pG, pB, pG, pG, pG
+                .byte pB, pG, pG, pG, pB, pG, pB, pG
 
 ; ---------------------------------------------------------------------------
-; Melodia: coppie nota, durata in crome. $ff = fine (si ricomincia).
-; Ogni riga e' una battuta (8 crome).
+; Melodia: coppie nota, durata in semicrome. $ff = fine (si ricomincia).
+; Ogni riga e' una battuta (16 semicrome).
 ; ---------------------------------------------------------------------------
-theme           .macro
-                .byte nD5, 2, nG5, 2, nB5, 4
-                .byte nA5, 2, nG5, 2, nD5, 4
-                .byte nE5, 2, nG5, 2, nC6, 4
-                .byte nB5, 6, nR, 2
-                .endmacro
-
-ending          .macro
-                .byte nG5, 2, nB5, 2, nE6, 3, nD6, 1
-                .byte nD6, 4, nA5, 2, nFs5, 2
-                .byte nA5, 2, nG5, 6
-                .endmacro
-
-mel_data        #theme                                      ; A
-                .byte nD6, 3, nB5, 1, nG5, 4
-                .byte nE5, 2, nG5, 2, nB5, 4
-                .byte nA5, 4, nFs5, 2, nE5, 2
-                .byte nD5, 6, nR, 2
-                #theme                                      ; A'
-                #ending
-                .byte nR, 4, nD5, 2, nG5, 2
-                .byte nE6, 4, nC6, 2, nG5, 2                ; B
-                .byte nA5, 2, nG5, 2, nE5, 4
-                .byte nD6, 4, nB5, 2, nG5, 2
-                .byte nD5, 6, nR, 2
-                .byte nC6, 4, nA5, 2, nE5, 2
-                .byte nA5, 2, nC6, 2, nE6, 4
-                .byte nD6, 2, nC6, 2, nA5, 2, nFs5, 2
-                .byte nA5, 6, nR, 2
-                #theme                                      ; A'
-                #ending
-                .byte nR, 8
+mel_data        .byte nA6, 8, nF6, 2, nG6, 2, nA6, 4
+                .byte nD7, 12, nR, 4
+                .byte nC7, 4, nBb6, 2, nA6, 2, nG6, 8
+                .byte nA6, 12, nR, 4
+                .byte nA6, 8, nF6, 2, nG6, 2, nA6, 4
+                .byte nF7, 6, nE7, 2, nC7, 8
+                .byte nE7, 4, nD7, 4, nC7, 4, nG6, 4
+                .byte nE7, 6, nCs7, 2, nA6, 8
+                .byte nD7, 8, nA6, 4, nF6, 4
+                .byte nD6, 12, nR, 4
+                .byte nD7, 4, nBb6, 4, nF6, 4, nBb6, 4
+                .byte nC7, 12, nR, 4
+                .byte nBb6, 4, nG6, 4, nD7, 4, nBb6, 4
+                .byte nA6, 6, nCs7, 2, nE7, 8
+                .byte nD7, 12, nA6, 4
+                .byte nD6, 12, nR, 4
                 .byte $ff
