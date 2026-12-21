@@ -1,40 +1,43 @@
 ; ============================================================================
 ; THE DUEL - scritte a rotazione della splash (2026), incluso da newdata.asm.
 ;
-; Sotto il titolo compaiono a turno tre righe, ognuna per circa 3 secondi, con
-; dissolvenza in entrata e in uscita. Sono fatte con gli 8 sprite, gli stessi
-; della scritta del menu: a ogni quadro menu_frame li imposta per le righe dei
-; crediti (in alto) e, passata quella zona dello schermo, per il menu (in basso).
-; Carattere proprio di 5x7 punti in celle da 6: 4 caratteri per sprite, 32 per riga.
+; Sotto il titolo compaiono a turno sei righe corte, con dissolvenza in entrata
+; e in uscita. Hanno lo stesso aspetto della scritta del menu (4 sprite bianchi
+; e 4 neri d'ombra, a doppia grandezza) e usano gli stessi 8 sprite: a ogni
+; quadro menu_frame li imposta per i crediti (in alto) e, passata quella zona
+; dello schermo, per il menu (in basso).
+; Carattere proprio di 5x7 punti in celle da 6: 4 caratteri per sprite, 16 per
+; riga; raddoppiati diventano lettere da 12x14 punti.
 ;
 ; Nel file questo blocco sta in coda all'immagine; splash_install lo copia a
 ; CREDITS_BASE, dove viene eseguito.
 ; ============================================================================
 
 CREDITS_BASE    = $8100         ; RAM libera (a $8000 c'e' solo la finta intestazione di cartuccia)
-CRED_SPRITES    = $5a00         ; 8 sprite (puntatori $68-$6f: gli ultimi 3 bit sono il numero dello sprite)
+CRED_SPRITES    = $5a00         ; 4 sprite (puntatori $68-$6b), usati sia per il testo sia per l'ombra
 CRED_Y          = 91            ; subito sotto il titolo
 CRED_FADE       = 4             ; quadri per ogni passo di dissolvenza
-CRED_HOLD       = 110           ; quadri a colore pieno (in tutto circa 150 quadri = 3 secondi)
+CRED_HOLD       = 85            ; quadri a colore pieno (in tutto circa 120 quadri = 2,4 secondi)
+CRED_LINES      = 6
 
 credits_src
                 .logical CREDITS_BASE
 
 cred_phase      .byte 0         ; 0 = disegna (nascosta), 1 = entra, 2 = ferma, 3 = esce
 cred_timer      .byte 0
-cred_text       .byte 0         ; riga corrente (0-2)
+cred_text       .byte 0         ; riga corrente
 cred_col        .byte 0         ; indice in cred_ramp
-cred_color      .byte 0
+cred_color      .byte 0         ; colore del testo
+cred_shadow     .byte 0         ; colore dell'ombra
 cred_enable     .byte 0         ; sprite accesi nella zona dei crediti
 cred_spr        .byte 0         ; sprite da disegnare
 cred_row        .byte 0
 cred_b0         .byte 0
 
-; colori della dissolvenza, dal cielo (azzurro) al nero
-cred_ramp       .byte $0e, $04, $06, $00
+; colori della dissolvenza: il testo dal cielo (azzurro) al bianco, l'ombra al nero
+cred_ramp       .byte $0e, $03, $0f, $01
 RAMP_LEN        = * - cred_ramp
-
-cred_xpos       .byte 88, 112, 136, 160, 184, 208, 232, 0      ; l'ultimo e' 256: bit alto in $d010
+cred_ramp_sh    .byte $0e, $04, $06, $00
 
 ; ---------------------------------------------------------------------------
 ; Un quadro del menu: aspetta il pennello a meta' schermo e prepara gli sprite
@@ -43,10 +46,10 @@ cred_xpos       .byte 88, 112, 136, 160, 184, 208, 232, 0      ; l'ultimo e' 256
 ; ---------------------------------------------------------------------------
 menu_frame      tya
                 pha
--               lda $d011               ; righe 130-255
+-               lda $d011               ; righe 140-255
                 bmi -
                 lda $d012
-                cmp #130
+                cmp #140
                 bcc -
                 jsr label_cfg
 -               lda $d011               ; righe da 280 in poi
@@ -85,25 +88,33 @@ label_cfg       ldx #15
                 sta $d015
                 rts
 
-; Sprite per la riga dei crediti: 8 in fila, grandezza normale, colore della dissolvenza.
-cred_cfg        ldx #7
-                ldy #14
--               lda cred_xpos,x
+; Sprite per la riga dei crediti: come quelli del menu (stesse X), ma sotto il titolo
+; e con i colori della dissolvenza.
+cred_cfg        ldx #3
+-               txa
+                asl a
+                tay
+                lda menu_spr_pos,y
                 sta $d000,y
+                lda menu_spr_pos+8,y
+                sta $d008,y
                 lda #CRED_Y
                 sta $d001,y
+                lda #CRED_Y+2
+                sta $d009,y
                 txa
                 ora #(CRED_SPRITES & $3fff) / 64
                 sta SPLASH_SCREEN+$3f8,x
+                sta SPLASH_SCREEN+$3fc,x
                 lda cred_color
                 sta $d027,x
-                dey
-                dey
+                lda cred_shadow
+                sta $d02b,x
                 dex
                 bpl -
-                lda #$80
-                sta $d010
                 lda #0
+                sta $d010
+                lda #$ff
                 sta $d017
                 sta $d01d
                 lda cred_enable
@@ -129,7 +140,7 @@ cred_step       lda cred_phase
                 jsr cred_draw           ; fase 0: uno sprite per quadro, a sprite spenti
                 inc cred_spr
                 lda cred_spr
-                cmp #8
+                cmp #4
                 bne cs_rts
                 lda #$ff
                 sta cred_enable
@@ -160,7 +171,7 @@ cs_p3           dec cred_col            ; fase 3: esce
                 sta cred_enable
                 ldx cred_text
                 inx
-                cpx #3
+                cpx #CRED_LINES
                 bne +
                 ldx #0
 +               stx cred_text
@@ -170,6 +181,8 @@ cs_col_t        sta cred_timer
                 ldx cred_col
                 lda cred_ramp,x
                 sta cred_color
+                lda cred_ramp_sh,x
+                sta cred_shadow
                 rts
 
 ; Disegna lo sprite cred_spr (4 caratteri) della riga cred_text.
@@ -185,8 +198,7 @@ cred_draw       lda cred_spr            ; ($12) = CRED_SPRITES + sprite * 64
                 ror a
                 ror a
                 sta $12
-                lda cred_text           ; X = riga * 32 + sprite * 4
-                asl a
+                lda cred_text           ; X = riga * 16 + sprite * 4
                 asl a
                 asl a
                 asl a
@@ -268,7 +280,7 @@ cd_glyph        lda cred_texts,x
                 lda ($10),y
                 rts
 
-; Le tre righe, 32 caratteri l'una, centrate a mano.
+; Le righe, 16 caratteri l'una, centrate a mano.
                 .enc "tiny"
                 .cdef "  ", 0
                 .cdef "AZ", 1
@@ -278,10 +290,13 @@ cd_glyph        lda cred_texts,x
                 .cdef "((", 39
                 .cdef "))", 40
                 .cdef "..", 41
-cred_texts      .text " BY CARLO & LORENZO BARAZZETTA  "
-                .text "    ORIGINAL GAME - (C) 1985    "
-                .text " NEW VERSION WITH A.I. (C) 2026 "
-                .cerror * - cred_texts != 96, "le righe dei crediti devono essere di 32 caratteri"
+cred_texts      .text "CARLO & LORENZO "
+                .text "   BARAZZETTA   "
+                .text " ORIGINAL GAME  "
+                .text "    (C) 1985    "
+                .text "NEW A.I. VERSION"
+                .text "    (C) 2026    "
+                .cerror * - cred_texts != CRED_LINES * 16, "le righe dei crediti devono essere di 16 caratteri"
                 .enc "none"
 
 ; Carattere 5x7: 8 byte per carattere (7 righe + 1 libero), punti nei bit 5-1.
