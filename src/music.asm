@@ -5,8 +5,8 @@
 ; Brano originale in stile "spaghetti western", 16 battute in re minore:
 ;   voce 2 = fischio: onda triangolare acuta, attacco "strisciato" dal basso
 ;            e vibrato ampio che parte sulle note tenute
-;   voce 1 = accompagnamento: basso profondo tenuto per mezza battuta; ogni
-;            nota parte con un colpo di batteria (un attimo di rumore)
+;   voce 1 = accompagnamento: una nota lunga di basso profondo, un colpo di
+;            batteria (rumore), due note corte di basso
 ; La voce 3 non viene mai toccata: serve al gioco per gli spari e per i
 ; numeri casuali.
 ;
@@ -17,7 +17,6 @@
 TEMPO           = 8             ; interrupt per semicroma (8 = circa 114 semiminime al minuto)
 GATE_OFF_AT     = 2             ; interrupt prima dell'unita' successiva in cui si chiudono le note
 VIB_DELAY       = 14            ; interrupt di nota tenuta prima che parta il vibrato
-KICK            = 2             ; durata in interrupt del colpo di batteria in testa alle note del basso
 BEND            = 4             ; durata in interrupt della "strisciata" iniziale del fischio
 
 ; ---------------------------------------------------------------------------
@@ -52,19 +51,13 @@ mus_unit        lda #TEMPO
                 lda ins_noff,x
                 bmi acc_noise
                 clc
-                adc acc_root            ; basso: nota dell'accordo, suonata dopo il colpo iniziale
+                adc acc_root            ; basso: nota dell'accordo
                 tay
                 lda freq_lo-1,y
-                sta acc_flo
-                lda freq_hi-1,y
-                sta acc_fhi
-                lda #KICK
-                sta acc_kick
-                lda #0
                 sta SID_V1_FREQ_LO
-                lda #KICK_FREQ
+                lda freq_hi-1,y
                 sta SID_V1_FREQ_HI
-                ldy #$81                ; il colpo: rumore
+                ldy ins_ctrl,x
                 bne acc_env
 acc_noise       lda #0                  ; batteria: rumore ad altezza fissa
                 sta SID_V1_FREQ_LO
@@ -126,18 +119,7 @@ mus_melody      dec mel_dur
                 lda #$11
                 sta SID_V2_CTRL         ; onda triangolare
                 ; --- effetti del fischio, a ogni interrupt
-mus_fx          lda acc_kick
-                beq +
-                dec acc_kick
-                bne +
-                lda acc_flo             ; finito il colpo: parte la nota del basso
-                sta SID_V1_FREQ_LO      ; (stesso inviluppo, cambia solo la forma d'onda)
-                lda acc_fhi
-                sta SID_V1_FREQ_HI
-                lda #$41
-                sta acc_ctrl
-                sta SID_V1_CTRL
-+               ldx mel_bend
+mus_fx          ldx mel_bend
                 beq mus_vib
                 dec mel_bend            ; strisciata: parte circa un semitono sotto e sale
                 jsr mus_shift
@@ -205,9 +187,6 @@ mus_bar         .byte 0
 mus_step        .byte 0
 acc_root        .byte 0
 acc_ctrl        .byte 0
-acc_flo         .byte 0
-acc_fhi         .byte 0
-acc_kick        .byte 0
 mel_pos         .byte 0
 mel_dur         .byte 1
 mel_flo         .byte 0
@@ -250,22 +229,19 @@ nF7  = 78
 iBASS  = 1                      ; basso sulla fondamentale dell'accordo
 iFIFTH = 2                      ; basso sulla quinta
 iTICK  = 3                      ; colpetto secco (non usato nello schema attuale)
-iDRUM  = 4                      ; colpo di tamburo (non usato nello schema attuale)
+iDRUM  = 4                      ; colpo di tamburo
 
-KICK_FREQ       = $10           ; altezza del rumore del colpo in testa al basso
-
-; Il volume di una voce SID si regola solo col livello di sustain (cifra alta di ins_sr):
-; il basso scende in fretta dal picco iniziale a un livello basso e ci resta.
+; Il volume di una voce SID si regola solo col livello di sustain (cifra alta di ins_sr).
 ins_ctrl        .byte 0, $41, $41, $81, $81         ; forma d'onda + gate
-ins_ad          .byte 0, $06, $06, $02, $07         ; attacco/decadimento
-ins_sr          .byte 0, $49, $49, $00, $05         ; sustain/rilascio
+ins_ad          .byte 0, $09, $09, $02, $07         ; attacco/decadimento
+ins_sr          .byte 0, $59, $59, $00, $05         ; sustain/rilascio
 ins_noff        .byte 0, 0, 7, $ff, $ff             ; semitoni sopra la fondamentale ($ff = rumore)
 ins_nfreq       .byte 0, 0, 0, $50, $12             ; altezza del rumore
 
-; Schema di una battuta (16 semicrome): fondamentale per mezza battuta, poi la quinta.
-; 0 = lascia risuonare la nota precedente.
-acc_pattern     .byte iBASS, 0, 0, 0, 0, 0, 0, 0
-                .byte iFIFTH, 0, 0, 0, 0, 0, 0, 0
+; Schema di una battuta (16 semicrome): basso lungo (una semiminima), tamburo, due bassi corti;
+; nella seconda meta' lo stesso sulla quinta. 0 = lascia risuonare la nota precedente.
+acc_pattern     .byte iBASS, 0, 0, 0, iDRUM, 0, iBASS, iBASS
+                .byte iFIFTH, 0, 0, 0, iDRUM, 0, iFIFTH, iFIFTH
 
 ; fondamentale dell'accordo di ciascuna delle 16 battute
 ;                     Rem   Rem   Do    Rem   Rem   Fa    Do    La
