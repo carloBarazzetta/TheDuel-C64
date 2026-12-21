@@ -90,7 +90,9 @@ PATCHES.update({
                                '.cerror * > $1f40, "codice nuovo troppo lungo"',
                                ".fill $1f40 - *, 0"]),
     0x1FC3: (13, ["jsr splash_install", ".fill 10, $ea"]),  # all'avvio: sistema i dati della splash
-    0x1FFD: (3, ["jmp splash_menu"]),                       # all'avvio: splash e menu invece del gioco
+    0x1FF3: (2, ["lda #<splash_menu"]),                     # tasto RESTORE: si torna al menu
+    0x1FF8: (2, ["lda #>splash_menu"]),
+    0x1FFD: (3, ["jmp splash_menu"]),                     # all'avvio: splash e menu invece del gioco
 })
 # Righe aggiunte dopo la fine del programma originale nella nuova versione
 TAIL = ['.include "newdata.asm"']

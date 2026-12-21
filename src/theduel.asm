@@ -2093,9 +2093,19 @@ l_1fe2          lda ($10),y                    ; 1FE2
                 lda $13                        ; 1FED
                 cmp #$50                       ; 1FEF
                 bne l_1fe0                     ; 1FF1
+                .if NEWVER
+                lda #<splash_menu
+                .cerror * != $1ff5, "modifica di lunghezza sbagliata"
+                .else
                 lda #<game_init                ; 1FF3
+                .endif
                 sta NMI_VEC                    ; 1FF5
+                .if NEWVER
+                lda #>splash_menu
+                .cerror * != $1ffa, "modifica di lunghezza sbagliata"
+                .else
                 lda #>game_init                ; 1FF8
+                .endif
                 sta $0319                      ; 1FFA
                 .if NEWVER
                 jmp splash_menu
