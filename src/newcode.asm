@@ -32,6 +32,10 @@ ai_rnd          .byte $a7       ; generatore casuale
 ai_dmag         .byte 0         ; distanza verticale dalla linea di tiro (valore assoluto)
 ai_dneg         .byte 0         ; 0 = il computer e' piu' in basso del bersaglio, 1 = piu' in alto
 ai_rise         .byte 0         ; quanto sale/scende un colpo in diagonale prima di arrivare al bersaglio
+ai_flank        .byte 0         ; > 0: linea di tiro chiusa da un proprio cactus, si sposta per un colpo in diagonale
+ai_flankdir     .byte 0         ; direzione dello spostamento ($fe su, $fd giu')
+ai_rowcur       .byte 0
+ai_rowend       .byte 0
 lbl_idx         .byte 0
 chr_i           .byte 0
 
@@ -43,6 +47,7 @@ ai_tol          .byte 26, 13, 7         ; quanto puo' essere fuori linea quando 
 ai_movemask     .byte $01, $00, $00     ; easy: si muove solo meta' delle volte
 ai_dodge        .byte 0, 1, 2           ; schivata: 0 = mai, 1 = solo col proiettile vicino, 2 = sempre
 ai_diag         .byte 0, 0, 1           ; 1 = usa anche i colpi in diagonale
+ai_careful      .byte 0, 1, 1           ; 1 = non spara se il colpo finirebbe su un proprio cactus
 
 ; ---------------------------------------------------------------------------
 ; Lettura del joystick del giocatore 2: sostituisce ogni LDA $DC00 del gioco.
@@ -130,38 +135,33 @@ ai_normal       plp
                 bcs ai_rts              ; schivando non mira
                 lda ai_timer
                 bne ai_align
+                lda ai_flank
+                bne ai_flanking
                 lda ai_dmag
                 cmp ai_tol,x
                 bcs ai_try_diag
-                lda #$ef                ; in linea: fuoco, mira dritta
+                lda #12                 ; in linea: il colpo dritto parte 12-13 pixel sotto lo sprite
+                ldy #13
+                jsr ai_blocked
+                bcs ai_start_flank
+                lda #$ef                ; fuoco, mira dritta
 ai_press        sta ai_joy
                 lda ai_aimhold,x
                 sta ai_timer
 ai_rts          rts
 
-ai_try_diag     lda ai_diag,x
-                beq ai_align
-                lda ai_dmag             ; colpo in diagonale possibile se la distanza verticale
-                sec                     ; e' circa quanto il colpo sale o scende nel tragitto
-                sbc ai_rise
+ai_try_diag     jsr ai_diag_shot
+                bcs ai_press
                 bcc ai_align
-                cmp #14
-                bcs ai_align
-                lda ai_dneg
-                bne +
-                lda #$ee                ; computer piu' in basso: fuoco + su
-                bne ai_press
-+               lda #$ed                ; computer piu' in alto: fuoco + giu'
-                bne ai_press
 
 ai_move         plp
-                bcs ai_rts
+                bcs ai_rts2
                 ; --- si sposta in verticale verso la linea di tiro
 ai_align        lda ai_dmag
-                beq ai_rts
+                beq ai_rts2
                 jsr ai_random
                 and ai_movemask,x
-                bne ai_rts
+                bne ai_rts2
                 lda ai_dneg
                 bne +
                 lda #$fe                ; su
@@ -169,6 +169,125 @@ ai_align        lda ai_dmag
 +               lda #$fd                ; giu'
 +               and ai_joy
                 sta ai_joy
+ai_rts2         rts
+
+; Linea dritta chiusa da un proprio cactus: il livello che sa tirare in diagonale
+; si sposta verso la parte di campo con piu' spazio, gli altri aspettano.
+ai_start_flank  lda ai_diag,x
+                beq ai_rts
+                lda #100
+                sta ai_flank
+                lda #$fd                ; giu'
+                ldy VIC_SPR2_Y
+                cpy #$90
+                bcc +
+                lda #$fe                ; su
++               sta ai_flankdir
+                rts
+
+ai_flanking     dec ai_flank
+                jsr ai_diag_shot
+                bcc +
+                ldy #0
+                sty ai_flank
+                beq ai_press
++               lda ai_flankdir
+                sta ai_joy
+                rts
+
+; Colpo in diagonale: possibile se la distanza verticale e' circa quanto il colpo
+; sale o scende nel tragitto, e se non finisce su un proprio cactus.
+; Ritorna carry a 1 e in A il joystick da premere.
+ai_diag_shot    lda ai_diag,x
+                beq ai_ds_no
+                lda ai_dmag
+                sec
+                sbc ai_rise
+                bcc ai_ds_no
+                cmp #14
+                bcs ai_ds_no
+                lda ai_dneg
+                bne +
+                lda #-18                ; computer piu' in basso: all'altezza dei cactus
+                ldy #-5                 ; il colpo e' salito di 7-20 pixel
+                jsr ai_blocked
+                bcs ai_ds_no
+                lda #$ee                ; fuoco + su
+                sec
+                rts
++               lda #27                 ; computer piu' in alto: il colpo e' sceso
+                ldy #40
+                jsr ai_blocked
+                bcs ai_ds_no
+                lda #$ed                ; fuoco + giu'
+                sec
+                rts
+ai_ds_no        clc
+                rts
+
+; Guarda se un colpo del computer finirebbe su uno dei propri cactus (colonne 24-29
+; dello schermo). A e Y = prima e ultima riga di pixel del colpo quando passa di li',
+; relative alla Y dello sprite del computer. Ritorna carry a 1 se c'e' un cactus.
+; Conserva X. Usa cactus_ptr come puntatore temporaneo.
+ai_blocked      pha
+                lda ai_careful,x
+                bne +
+                pla
+                clc
+                rts
++               tya
+                jsr ai_row
+                sta ai_rowend
+                pla
+                jsr ai_row
+                sta ai_rowcur
+                tay
+                lda #<($5000+24)       ; schermo del gioco, colonna 24
+                sta cactus_ptr
+                lda #>($5000+24)
+                sta cactus_ptr+1
+-               dey
+                bmi ai_blk_row
+                jsr ai_blk_next
+                jmp -
+ai_blk_row      ldy #5
+-               lda (cactus_ptr),y
+                and #$7f                ; i cactus sono i caratteri $60-$6b e $e0-$eb
+                cmp #$60
+                bcc +
+                cmp #$6c
+                bcc ai_blk_yes
++               dey
+                bpl -
+                lda ai_rowcur
+                cmp ai_rowend
+                bcs ai_blk_no
+                inc ai_rowcur
+                jsr ai_blk_next
+                jmp ai_blk_row
+ai_blk_no       clc
+                rts
+ai_blk_yes      sec
+                rts
+
+ai_blk_next     lda cactus_ptr
+                clc
+                adc #40
+                sta cactus_ptr
+                bcc +
+                inc cactus_ptr+1
++               rts
+
+; Da scostamento rispetto allo sprite del computer a riga di schermo (0-24).
+ai_row          clc
+                adc VIC_SPR2_Y
+                sec
+                sbc #50
+                bcs +
+                lda #0
++               lsr a
+                lsr a
+                lsr a
                 rts
 
 ai_aimjoy       .byte $ef, $ee, $ed     ; fuoco tenuto con mira dritta, alta, bassa
