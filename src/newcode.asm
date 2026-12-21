@@ -403,6 +403,9 @@ splash_install  lda installed
                 jsr copy_pages
                 lda koala_bg
                 sta splash_bg
+                #setptr credits_src, CREDITS_BASE
+                ldx #>(CREDITS_SIZE + 255)
+                jsr copy_pages
 +               rts
 
 ; ---------------------------------------------------------------------------
@@ -431,25 +434,8 @@ splash_menu     sei
                 sta $d018
                 lda #$18                ; multicolor
                 sta $d016
-                ldx #15
--               lda menu_spr_pos,x
-                sta VIC_SPR0_X,x
-                dex
-                bpl -
-                ldx #3
--               txa
-                ora #(LABEL_SPRITES & $3fff) / 64
-                sta SPLASH_SCREEN+$3f8,x
-                sta SPLASH_SCREEN+$3fc,x
-                lda #1                  ; scritta bianca...
-                sta $d027,x
-                lda #0                  ; ...con ombra nera
-                sta $d02b,x
-                dex
-                bpl -
-                lda #$ff
-                sta $d017               ; sprite a doppia altezza
-                sta $d01d               ; e doppia larghezza
+                jsr label_cfg           ; sprite della scritta del menu (credits.asm)
+                jsr cred_init           ; scritte a rotazione sotto il titolo
                 jsr draw_label
                 lda #$00
                 sta $d417               ; nessun filtro
@@ -466,7 +452,8 @@ splash_menu     sei
                 jmp menu_start
                 .endif
 menu_wait       jsr joy_release
--               lda CIA1_PRB
+-               jsr menu_frame          ; un quadro: sprite del menu e dei crediti
+                lda CIA1_PRB
                 and #$1f
                 cmp #$1f
                 beq -
@@ -495,16 +482,15 @@ menu_start      jsr joy_release
 
 ; Attende che il joystick 1 torni a riposo, con una pausa contro i rimbalzi.
 joy_release     jsr +
--               lda CIA1_PRB
+-               jsr menu_frame
+                lda CIA1_PRB
                 and #$1f
                 cmp #$1f
                 bne -
-+               ldy #$28
--               ldx #0
--               dex
-                bne -
++               ldy #3                  ; tre quadri
+-               jsr menu_frame
                 dey
-                bne --
+                bne -
                 rts
 
 ; Disegna negli sprite la scritta della modalita' corrente, usando i caratteri del gioco.

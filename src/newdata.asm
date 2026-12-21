@@ -15,3 +15,6 @@ koala_bitmap    .binary SPLASH_FILE, 2, 8000
 koala_screen    .binary SPLASH_FILE, 8002, 1000
 koala_color     .binary SPLASH_FILE, 9002, 1000
 koala_bg        .binary SPLASH_FILE, 10002, 1
+
+; Codice e dati delle scritte a rotazione della splash, da copiare a CREDITS_BASE.
+                .include "credits.asm"
