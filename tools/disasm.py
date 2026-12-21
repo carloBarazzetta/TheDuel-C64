@@ -18,11 +18,11 @@ PRG = os.path.join(ROOT, "original", "theduel.prg")
 
 # Ingressi del codice: (indirizzo, nome, commento)
 ENTRIES = [
-    (0x1F40, "start", "ingresso da BASIC: SYS 8000. Installa una finta cartuccia a $8000 e fa un reset"),
-    (0x1F60, "cold_start", "dopo il reset: imposta vettori, CIA, banco VIC e copia la grafica a $4000"),
-    (0x0840, "game_init", "avvio/riavvio del gioco (anche vettore NMI = tasto RESTORE)"),
-    (0x08F0, "irq_music", "routine IRQ: player musicale"),
-    (0x1A10, "print_credits", "stampa i crediti con CHROUT. Mai richiamata dal gioco (si lancia da BASIC con SYS 6672)"),
+    (0x1F40, "start", "entry from BASIC: SYS 8000. Installs a fake cartridge at $8000 and resets"),
+    (0x1F60, "cold_start", "after the reset: sets vectors, CIA, VIC bank and copies the graphics to $4000"),
+    (0x0840, "game_init", "game start/restart (also the NMI vector = RESTORE key)"),
+    (0x08F0, "irq_music", "IRQ routine: music player"),
+    (0x1A10, "print_credits", "prints the credits with CHROUT. Never called by the game (run from BASIC with SYS 6672)"),
 ]
 # Ingressi aggiuntivi trovati a mano (codice non raggiunto dal flusso)
 EXTRA_ENTRIES = []
@@ -46,32 +46,32 @@ SYM_IMM = {
 
 # Nomi dati dall'analisi: indirizzo -> (nome, commento)
 NAMES = {
-    0x0880: ("sid_init", "29 valori iniziali dei registri SID"),
-    0x0918: ("mus_v1_lo", "voce 1: frequenza bassa, 8 note"),
-    0x0920: ("mus_v1_hi", "voce 1: frequenza alta, 8 note"),
-    0x0960: ("mus_v2_dur", "voce 2: durate"),
-    0x0A60: ("mus_v2_lo", "voce 2: frequenza bassa"),
-    0x0B60: ("mus_v2_hi", "voce 2: frequenza alta"),
-    0x1F6D: ("vectors", "vettori copiati in $0314: IRQ, BRK, NMI"),
-    0x1990: ("scroll_text", "testo scorrevole del titolo, in codici schermo"),
-    0x1A20: ("credits_text", "testo dei crediti in PETSCII, $65 caratteri"),
-    0x2000: ("gfx_data", "4096 byte di grafica (caratteri e sprite) copiati a $4000-$4FFF, banco VIC 1"),
-    0x0C90: ("vic_init", "47 valori iniziali dei registri VIC ($d000-$d02e)"),
-    0x0D50: ("txt_ready", "scritta READY! mostrata durante la preparazione del campo"),
-    0x0D68: ("sprptr_init", "fotogrammi iniziali degli 8 sprite"),
-    0x0E30: ("cactus_pos_lo", "posizione a schermo dei 6 cactus (byte bassi); stessa tabella usata per colpirli"),
-    0x0E36: ("cactus_pos_hi", "posizione a schermo dei 6 cactus (byte alti)"),
-    0x0E9E: ("txt_to", "scritta TO tra i due punteggi"),
-    0x1200: ("p1_shot_tab", "G1, 4 byte per mira: scostamento X e Y del proiettile, passo verticale, inutilizzato"),
-    0x12D0: ("p2_shot_tab", "G2, 4 byte per mira: scostamento X e Y del proiettile, passo verticale, inutilizzato"),
-    0x1580: ("cactus_colors", "colore del cactus secondo i punti rimasti"),
-    0x1880: ("txt_press_fire", "scritta PRESS FIRE"),
-    0x1A85: ("free_area", "spazio libero (zeri) nell'originale"),
-    0x1F57: ("cart_header", "copiato a $8000: vettori reset/NMI + firma CBM80"),
-    0x1078: ("p1_state_lo", "giocatore 1: tabella di salto per fotogramma sprite (byte bassi)"),
-    0x1088: ("p1_state_hi", "giocatore 1: tabella di salto (byte alti)"),
-    0x10B4: ("p2_state_lo", "giocatore 2: tabella di salto per fotogramma sprite (byte bassi)"),
-    0x10C4: ("p2_state_hi", "giocatore 2: tabella di salto (byte alti)"),
+    0x0880: ("sid_init", "29 initial values of the SID registers"),
+    0x0918: ("mus_v1_lo", "voice 1: frequency low byte, 8 notes"),
+    0x0920: ("mus_v1_hi", "voice 1: frequency high byte, 8 notes"),
+    0x0960: ("mus_v2_dur", "voice 2: durations"),
+    0x0A60: ("mus_v2_lo", "voice 2: frequency low byte"),
+    0x0B60: ("mus_v2_hi", "voice 2: frequency high byte"),
+    0x1F6D: ("vectors", "vectors copied to $0314: IRQ, BRK, NMI"),
+    0x1990: ("scroll_text", "scrolling title text, in screen codes"),
+    0x1A20: ("credits_text", "credits text in PETSCII, $65 characters"),
+    0x2000: ("gfx_data", "4096 bytes of graphics (characters and sprites) copied to $4000-$4FFF, VIC bank 1"),
+    0x0C90: ("vic_init", "47 initial values of the VIC registers ($d000-$d02e)"),
+    0x0D50: ("txt_ready", "READY! text shown while the playfield is being set up"),
+    0x0D68: ("sprptr_init", "initial frames of the 8 sprites"),
+    0x0E30: ("cactus_pos_lo", "screen position of the 6 cacti (low bytes); the same table is used when they are hit"),
+    0x0E36: ("cactus_pos_hi", "screen position of the 6 cacti (high bytes)"),
+    0x0E9E: ("txt_to", "TO text between the two scores"),
+    0x1200: ("p1_shot_tab", "P1, 4 bytes per aim: bullet X and Y offset, vertical step, unused"),
+    0x12D0: ("p2_shot_tab", "P2, 4 bytes per aim: bullet X and Y offset, vertical step, unused"),
+    0x1580: ("cactus_colors", "cactus colour according to the hit points left"),
+    0x1880: ("txt_press_fire", "PRESS FIRE text"),
+    0x1A85: ("free_area", "free space (zeros) in the original"),
+    0x1F57: ("cart_header", "copied to $8000: reset/NMI vectors + CBM80 signature"),
+    0x1078: ("p1_state_lo", "player 1: jump table by sprite frame (low bytes)"),
+    0x1088: ("p1_state_hi", "player 1: jump table (high bytes)"),
+    0x10B4: ("p2_state_lo", "player 2: jump table by sprite frame (low bytes)"),
+    0x10C4: ("p2_state_hi", "player 2: jump table (high bytes)"),
 }
 
 # Modifiche della nuova versione, attive assemblando con NEWVER=1 (con NEWVER=0 si
@@ -82,12 +82,12 @@ PATCHES = {a: (3, ["jsr joy2_read"]) for a in JOY2_READS}   # joystick 2 vero op
 PATCHES.update({
     0x0897: (1, [".byte $00"]),                             # SID: nessuna voce passa dal filtro
     0x08F0: (0x0C60 - 0x08F0, ['.include "music.asm"',      # nuova colonna sonora al posto del vecchio player
-                               '.cerror * > $0c60, "musica troppo lunga"',
+                               '.cerror * > $0c60, "music too long"',
                                ".fill $0c60 - *, $ea"]),
     0x1075: (3, ["jmp ai_hook"]),                           # a ogni giro del ciclo: decisioni del computer
     0x18AE: (3, ["jmp splash_menu"]),                       # fine partita: si torna al menu
     0x1A85: (0x1F40 - 0x1A85, ['.include "newcode.asm"',    # spazio libero: codice nuovo
-                               '.cerror * > $1f40, "codice nuovo troppo lungo"',
+                               '.cerror * > $1f40, "new code too long"',
                                ".fill $1f40 - *, 0"]),
     0x1FC3: (13, ["jsr splash_install", ".fill 10, $ea"]),  # all'avvio: sistema i dati della splash
     0x1FF3: (2, ["lda #<splash_menu"]),                     # tasto RESTORE: si torna al menu
@@ -99,63 +99,63 @@ TAIL = ['.include "newdata.asm"']
 
 # Routine e punti del codice con un nome: indirizzo -> (nome, commento)
 CODE_NAMES = {
-    0x0C60: ("round_init", "inizio di un round: schermo spento, registri VIC, campo ridisegnato"),
-    0x0EC8: ("loop_delay", "breve attesa, poi un nuovo giro del ciclo principale"),
-    0x0ED0: ("p1_move", "giocatore 1: movimento col joystick in porta 1 (rallentato da p1_delay) e animazione delle gambe"),
-    0x0F60: ("p2_move", "giocatore 2: movimento col joystick in porta 2 (rallentato da p2_delay) e animazione delle gambe"),
-    0x1020: ("p1_aim", "giocatore 1: sceglie il fotogramma di mira: dritto $29, in alto $2a, in basso $2b"),
-    0x1040: ("p2_aim", "giocatore 2: sceglie il fotogramma di mira: dritto $35, in alto $36, in basso $37"),
-    0x1060: ("main_loop", "ciclo principale: esegue lo stato del giocatore 1 (fotogramma sprite - $28)"),
-    0x1090: ("main_p2", "esegue lo stato del giocatore 2 (fotogramma sprite - $34)"),
+    0x0C60: ("round_init", "start of a round: screen off, VIC registers, playfield redrawn"),
+    0x0EC8: ("loop_delay", "short delay, then another pass of the main loop"),
+    0x0ED0: ("p1_move", "player 1: movement with the joystick in port 1 (slowed down by p1_delay) and leg animation"),
+    0x0F60: ("p2_move", "player 2: movement with the joystick in port 2 (slowed down by p2_delay) and leg animation"),
+    0x1020: ("p1_aim", "player 1: picks the aiming frame: straight $29, up $2a, down $2b"),
+    0x1040: ("p2_aim", "player 2: picks the aiming frame: straight $35, up $36, down $37"),
+    0x1060: ("main_loop", "main loop: runs the state of player 1 (sprite frame - $28)"),
+    0x1090: ("main_p2", "runs the state of player 2 (sprite frame - $34)"),
     0x10AC: ("jump_state", ""),
-    0x1150: ("p1_st_normal", "G1 stato $28, pistola carica: si muove; premendo il fuoco passa alla mira"),
-    0x1190: ("p1_st_aim_mid", "G1 stato $29: mira dritta"),
-    0x1198: ("p1_st_aim_up", "G1 stato $2a: mira in alto"),
-    0x11A0: ("p1_st_aim_down", "G1 stato $2b: mira in basso"),
-    0x10D0: ("p1_st_empty", "G1 stato $2c, pistola scarica: si muove; ogni pressione del fuoco carica un colpo"),
-    0x1110: ("p1_st_loading", "G1 stato $2d: attende il rilascio del fuoco; con 6 colpi torna allo stato $28"),
-    0x17B0: ("p1_st_dying", "G1 stato $2e, colpito: dopo una pausa cade a terra e il giocatore 2 fa un punto"),
-    0x1830: ("p1_st_dead", "G1 stato $2f, a terra: PRESS FIRE lampeggia; il fuoco avvia il round successivo"),
-    0x1170: ("p1_aim_check", "G1 in mira: con proiettile in volo si muove soltanto; col fuoco premuto aggiorna la mira; al rilascio ritorna al chiamante, che spara"),
-    0x11B0: ("p1_shoot", "G1 spara: X = 0/4/8 (dritto/alto/basso) indice in p1_shot_tab; attiva lo sprite 6 e il rumore"),
-    0x1210: ("p1_ammo_dec", "G1: toglie un colpo dal contatore e dalla fila di proiettili a schermo"),
-    0x1160: ("p2_st_normal", "G2 stato $34, pistola carica"),
-    0x1260: ("p2_st_aim_mid", "G2 stato $35: mira dritta"),
-    0x1268: ("p2_st_aim_up", "G2 stato $36: mira in alto"),
-    0x1270: ("p2_st_aim_down", "G2 stato $37: mira in basso"),
-    0x10F0: ("p2_st_empty", "G2 stato $38, pistola scarica"),
-    0x1130: ("p2_st_loading", "G2 stato $39: attende il rilascio del fuoco"),
-    0x17F0: ("p2_st_dying", "G2 stato $3a, colpito: cade a terra e il giocatore 1 fa un punto"),
-    0x18C0: ("p2_st_dead", "G2 stato $3b, a terra: PRESS FIRE lampeggia"),
-    0x1240: ("p2_aim_check", "G2 in mira (come p1_aim_check)"),
-    0x1280: ("p2_shoot", "G2 spara: attiva lo sprite 7 e il rumore"),
-    0x12E0: ("p2_ammo_dec", "G2: toglie un colpo dal contatore e dalla fila a schermo"),
-    0x1300: ("frame_update", "parte comune del ciclo: spegne il rumore dello sparo, muove proiettili e carro"),
-    0x1310: ("b1_update", "proiettile del giocatore 1 (sprite 6): avanza verso destra"),
-    0x1380: ("b1_out", "proiettile 1 uscito dal campo"),
-    0x1385: ("b1_off", "spegne il proiettile 1; se il giocatore 1 e' vivo ne ripristina lo stato"),
-    0x1760: ("p1_restore_state", "G1 torna allo stato $28, o $2c se ha finito i colpi"),
+    0x1150: ("p1_st_normal", "P1 state $28, gun loaded: moves; pressing fire starts aiming"),
+    0x1190: ("p1_st_aim_mid", "P1 state $29: aiming straight"),
+    0x1198: ("p1_st_aim_up", "P1 state $2a: aiming up"),
+    0x11A0: ("p1_st_aim_down", "P1 state $2b: aiming down"),
+    0x10D0: ("p1_st_empty", "P1 state $2c, gun empty: moves; each fire press loads one bullet"),
+    0x1110: ("p1_st_loading", "P1 state $2d: waits for fire to be released; with 6 bullets goes back to state $28"),
+    0x17B0: ("p1_st_dying", "P1 state $2e, hit: after a pause falls down and player 2 scores a point"),
+    0x1830: ("p1_st_dead", "P1 state $2f, down: PRESS FIRE blinks; fire starts the next round"),
+    0x1170: ("p1_aim_check", "P1 aiming: with a bullet in flight it only moves; with fire held it updates the aim; on release it returns to the caller, which shoots"),
+    0x11B0: ("p1_shoot", "P1 shoots: X = 0/4/8 (straight/up/down) index into p1_shot_tab; turns on sprite 6 and the noise"),
+    0x1210: ("p1_ammo_dec", "P1: removes one bullet from the counter and from the row of bullets on screen"),
+    0x1160: ("p2_st_normal", "P2 state $34, gun loaded"),
+    0x1260: ("p2_st_aim_mid", "P2 state $35: aiming straight"),
+    0x1268: ("p2_st_aim_up", "P2 state $36: aiming up"),
+    0x1270: ("p2_st_aim_down", "P2 state $37: aiming down"),
+    0x10F0: ("p2_st_empty", "P2 state $38, gun empty"),
+    0x1130: ("p2_st_loading", "P2 state $39: waits for fire to be released"),
+    0x17F0: ("p2_st_dying", "P2 state $3a, hit: falls down and player 1 scores a point"),
+    0x18C0: ("p2_st_dead", "P2 state $3b, down: PRESS FIRE blinks"),
+    0x1240: ("p2_aim_check", "P2 aiming (same as p1_aim_check)"),
+    0x1280: ("p2_shoot", "P2 shoots: turns on sprite 7 and the noise"),
+    0x12E0: ("p2_ammo_dec", "P2: removes one bullet from the counter and from the row on screen"),
+    0x1300: ("frame_update", "common part of the loop: turns off the shot noise, moves bullets and wagon"),
+    0x1310: ("b1_update", "player 1 bullet (sprite 6): moves right"),
+    0x1380: ("b1_out", "bullet 1 left the playfield"),
+    0x1385: ("b1_off", "turns off bullet 1; if player 1 is alive restores its state"),
+    0x1760: ("p1_restore_state", "P1 goes back to state $28, or $2c if out of bullets"),
     0x1770: ("b1_disable", ""),
-    0x13B0: ("b2_update", "proiettile del giocatore 2 (sprite 7): avanza verso sinistra"),
-    0x1420: ("b2_out", "proiettile 2 uscito dal campo"),
-    0x1425: ("b2_off", "spegne il proiettile 2; se il giocatore 2 e' vivo ne ripristina lo stato"),
-    0x1780: ("p2_restore_state", "G2 torna allo stato $34, o $38 se ha finito i colpi"),
+    0x13B0: ("b2_update", "player 2 bullet (sprite 7): moves left"),
+    0x1420: ("b2_out", "bullet 2 left the playfield"),
+    0x1425: ("b2_off", "turns off bullet 2; if player 2 is alive restores its state"),
+    0x1780: ("p2_restore_state", "P2 goes back to state $34, or $38 if out of bullets"),
     0x1790: ("b2_disable", ""),
-    0x1440: ("wagon_update", "carro (sprite 4 e 5): sale lungo il centro del campo, con animazione delle ruote"),
-    0x1478: ("wagon_random", "carro fermo: parte in un momento casuale"),
-    0x14A8: ("b1_collide", "collisioni del proiettile 1: cactus, carro, giocatore 2"),
-    0x14B0: ("b2_collide", "collisioni del proiettile 2: cactus, carro, giocatore 1"),
-    0x14C8: ("bullets_vs_cactus", "legge la collisione sprite-sfondo: un proiettile che tocca un cactus si spegne e lo danneggia"),
-    0x14F4: ("b1_find_cactus", "trova il cactus (0-5) colpito dal proiettile 1 in base alla posizione"),
-    0x15BC: ("b2_find_cactus", "trova il cactus (0-5) colpito dal proiettile 2 in base alla posizione"),
-    0x1538: ("cactus_damage", "toglie un punto al cactus: cambia colore, e a zero viene cancellato"),
-    0x1584: ("cactus_erase", "cancella dallo schermo il cactus distrutto"),
-    0x1620: ("b1_vs_wagon", "il proiettile 1 si ferma contro il carro, che accelera"),
-    0x1640: ("b2_vs_wagon", "il proiettile 2 si ferma contro il carro, che accelera"),
-    0x1660: ("b1_vs_p2", "proiettile 1 contro giocatore 2: al corpo lo uccide, alle gambe lo ferisce (gambe rosse, velocita' dimezzata)"),
-    0x16E0: ("b2_vs_p1", "proiettile 2 contro giocatore 1: al corpo lo uccide, alle gambe lo ferisce"),
-    0x18A0: ("next_round", "fuoco premuto dal giocatore a terra: nuovo round, o nuova partita se qualcuno e' a 9"),
-    0x1930: ("scroll_update", "a partita finita (un punteggio a 9) fa scorrere il testo sulla riga in basso"),
+    0x1440: ("wagon_update", "wagon (sprites 4 and 5): moves up the middle of the playfield, with wheel animation"),
+    0x1478: ("wagon_random", "wagon stopped: starts at a random moment"),
+    0x14A8: ("b1_collide", "bullet 1 collisions: cacti, wagon, player 2"),
+    0x14B0: ("b2_collide", "bullet 2 collisions: cacti, wagon, player 1"),
+    0x14C8: ("bullets_vs_cactus", "reads the sprite-background collision: a bullet touching a cactus is turned off and damages it"),
+    0x14F4: ("b1_find_cactus", "finds the cactus (0-5) hit by bullet 1 from its position"),
+    0x15BC: ("b2_find_cactus", "finds the cactus (0-5) hit by bullet 2 from its position"),
+    0x1538: ("cactus_damage", "takes one hit point from the cactus: it changes colour, and at zero it is erased"),
+    0x1584: ("cactus_erase", "erases the destroyed cactus from the screen"),
+    0x1620: ("b1_vs_wagon", "bullet 1 stops against the wagon, which speeds up"),
+    0x1640: ("b2_vs_wagon", "bullet 2 stops against the wagon, which speeds up"),
+    0x1660: ("b1_vs_p2", "bullet 1 against player 2: a body hit kills, a leg hit wounds (red legs, half speed)"),
+    0x16E0: ("b2_vs_p1", "bullet 2 against player 1: a body hit kills, a leg hit wounds"),
+    0x18A0: ("next_round", "fire pressed by the player who is down: new round, or new match if someone has 9 points"),
+    0x1930: ("scroll_update", "when the match is over (a score of 9) scrolls the text on the bottom row"),
 }
 
 # Variabili in pagina zero: indirizzo -> nome
@@ -402,7 +402,7 @@ def mark(a):
             w(labels[a])
         for t in new:
             w("                " + t)
-        w("                .cerror * != $%04x, \"modifica di lunghezza sbagliata\"" % (a + n))
+        w("                .cerror * != $%04x, \"patch has the wrong length\"" % (a + n))
         w("                .else")
         patch_end[0] = a + n
 
@@ -420,7 +420,7 @@ def emit_data(a, b):
             w("; " + entry_names[a][1])
         chunk = mem[a - BASE:e - BASE]
         if len(chunk) >= 4 and len(set(chunk)) == 1 and not any((a + k) in SYM_BYTES for k in range(len(chunk))):
-            note = {0xEA: "nop di riempimento", 0x00: "zeri"}.get(chunk[0], "")
+            note = {0xEA: "padding nops", 0x00: "zeros"}.get(chunk[0], "")
             line(a, lab, ".fill %d, $%02x" % (len(chunk), chunk[0]), note)
         else:
             for i in range(0, len(chunk), 8):
@@ -434,19 +434,19 @@ def emit_data(a, b):
 w("; " + "=" * 76)
 w("; THE DUEL  -  C&L (Carlo & Lorenzo Barazzetta), 1985  -  Commodore 64")
 w(";")
-w("; Disassemblato dell'originale, generato da tools/disasm.py a partire da")
-w("; TheDuel.D64. Sintassi 64tass. Riassemblato produce un file identico")
-w("; all'originale (verifica: tools/build.py).")
+w("; Disassembly of the original, generated by tools/disasm.py from")
+w("; TheDuel.D64. 64tass syntax. Reassembling it gives a file identical")
+w("; to the original (checked by tools/build.py).")
 w(";")
-w("; Con NEWVER=1 si assembla invece la nuova versione: i blocchi .if NEWVER")
-w("; contengono le modifiche (tabella PATCHES di tools/disasm.py) e includono")
-w("; il codice nuovo, scritto a mano in src/newcode.asm e src/newdata.asm.")
+w("; With NEWVER=1 the new version is assembled instead: the .if NEWVER blocks")
+w("; hold the changes (PATCHES table in tools/disasm.py) and include the new")
+w("; hand-written code in src/newcode.asm and src/newdata.asm.")
 w(";")
-w("; NON MODIFICARE A MANO: il file viene rigenerato. Nomi e commenti si")
-w("; aggiungono nelle tabelle di tools/disasm.py.")
+w("; DO NOT EDIT BY HAND: this file is regenerated. Names and comments are")
+w("; added in the tables of tools/disasm.py.")
 w(";")
-w("; Ogni riga riporta a destra l'indirizzo originale.")
-w("; Etichette: sub_ = richiamata con JSR, l_ = salto/branch, d_ = dati.")
+w("; Each line shows the original address on the right.")
+w("; Labels: sub_ = called with JSR, l_ = jump/branch target, d_ = data.")
 w("; " + "=" * 76)
 w("")
 used_hw = set()
@@ -456,7 +456,7 @@ for a, (mn, mode, val) in code.items():
 for a in sorted(used_hw):
     w("%-15s = $%04x" % (HW[a], a))
 w("")
-w("; variabili in pagina zero")
+w("; zero page variables")
 ZP_MARK = len(out)
 w("")
 w("%-15s * = $%04x" % ("", BASE))

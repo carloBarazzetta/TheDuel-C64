@@ -1,23 +1,23 @@
 ; ============================================================================
-; THE DUEL - nuova colonna sonora (2026), inclusa da theduel.asm al posto del
-; player originale ($08F0-$0C5F) quando si assembla con NEWVER=1.
+; THE DUEL - new soundtrack (2026), included by theduel.asm in place of the
+; original player ($08F0-$0C5F) when assembling with NEWVER=1.
 ;
-; Brano originale in stile "spaghetti western", 16 battute in re minore:
-;   voce 2 = fischio: onda triangolare acuta, attacco "strisciato" dal basso
-;            e vibrato ampio che parte sulle note tenute
-;   voce 1 = accompagnamento: una nota lunga di basso profondo, un colpo di
-;            batteria (rumore), due note corte di basso
-; La voce 3 non viene mai toccata: serve al gioco per gli spari e per i
-; numeri casuali.
+; Original tune in "spaghetti western" style, 16 bars in D minor:
+;   voice 2 = whistle: high triangle wave, attack "scooped" from below
+;            and a wide vibrato that starts on held notes
+;   voice 1 = accompaniment: one long deep bass note, one drum hit
+;            (noise), two short bass notes
+; Voice 3 is never touched: the game needs it for the shots and for the
+; random numbers.
 ;
-; Il player e' la routine IRQ (timer CIA, circa 61 volte al secondo).
-; Unita' di tempo = una semicroma = TEMPO interrupt; una battuta = 16 unita'.
+; The player is the IRQ routine (CIA timer, about 61 times per second).
+; Time unit = one sixteenth note = TEMPO interrupts; one bar = 16 units.
 ; ============================================================================
 
-TEMPO           = 11            ; interrupt per semicroma (11 = circa 83 semiminime al minuto)
-GATE_OFF_AT     = 2             ; interrupt prima dell'unita' successiva in cui si chiudono le note
-VIB_DELAY       = 14            ; interrupt di nota tenuta prima che parta il vibrato
-BEND            = 4             ; durata in interrupt della "strisciata" iniziale del fischio
+TEMPO           = 11            ; interrupts per sixteenth note (11 = about 83 quarter notes per minute)
+GATE_OFF_AT     = 2             ; interrupts before the next unit at which notes are gated off
+VIB_DELAY       = 14            ; interrupts a note is held before the vibrato starts
+BEND            = 4             ; length in interrupts of the whistle's initial scoop
 
 ; ---------------------------------------------------------------------------
 irq_music_new   dec mus_tempo
@@ -25,8 +25,8 @@ irq_music_new   dec mus_tempo
                 lda mus_tempo
                 cmp #GATE_OFF_AT
                 bne +
-                ldx mus_step            ; chiude la nota dell'accompagnamento solo se subito dopo
-                lda acc_pattern,x       ; ne arriva un'altra: cosi' il basso resta tenuto
+                ldx mus_step            ; gates off the accompaniment note only if another one
+                lda acc_pattern,x       ; follows right away: this keeps the bass sustained
                 beq mus_gate2
                 lda acc_ctrl
                 and #$fe
@@ -34,24 +34,24 @@ irq_music_new   dec mus_tempo
 mus_gate2       lda mel_dur
                 cmp #1
                 bne +
-                lda #$10                ; ultima unita' della nota: chiude anche il fischio
+                lda #$10                ; last unit of the note: gates off the whistle too
                 sta SID_V2_CTRL
 +               jmp mus_fx
 
 mus_unit        lda #TEMPO
                 sta mus_tempo
-                ; --- accompagnamento: lo schema ritmico dice quale strumento suona
+                ; --- accompaniment: the rhythm pattern says which instrument plays
                 ldx mus_bar
                 lda bar_root,x
                 sta acc_root
                 ldx mus_step
                 lda acc_pattern,x
-                beq acc_done            ; 0 = lascia risuonare
-                tax                     ; X = strumento
+                beq acc_done            ; 0 = let it ring
+                tax                     ; X = instrument
                 lda ins_noff,x
                 bmi acc_noise
                 clc
-                adc acc_root            ; basso: nota dell'accordo
+                adc acc_root            ; bass: chord note
                 tay
                 lda freq_lo-1,y
                 sta SID_V1_FREQ_LO
@@ -59,13 +59,13 @@ mus_unit        lda #TEMPO
                 sta SID_V1_FREQ_HI
                 ldy ins_ctrl,x
                 bne acc_env
-acc_noise       lda #0                  ; batteria: rumore ad altezza fissa
+acc_noise       lda #0                  ; drum: noise at a fixed pitch
                 sta SID_V1_FREQ_LO
                 lda ins_nfreq,x
                 sta SID_V1_FREQ_HI
                 ldy ins_ctrl,x
 acc_env         lda #$00
-                sta $d402               ; impulso stretto: suono "pizzicato"
+                sta $d402               ; narrow pulse: "plucked" sound
                 lda #$04
                 sta $d403
                 lda ins_ad,x
@@ -83,14 +83,14 @@ acc_done        inc mus_step
                 lda mus_bar
                 and #15
                 sta mus_bar
-                ; --- melodia
+                ; --- melody
 mus_melody      dec mel_dur
                 bne mus_fx
                 ldx mel_pos
                 lda mel_data,x
                 cmp #$ff
                 bne +
-                ldx #0                  ; fine del brano: da capo
+                ldx #0                  ; end of the tune: start again
                 lda mel_data
 +               tay
                 lda mel_data+1,x
@@ -100,7 +100,7 @@ mus_melody      dec mel_dur
                 stx mel_pos
                 cpy #0
                 bne +
-                lda #$10                ; pausa
+                lda #$10                ; rest
                 sta SID_V2_CTRL
                 jmp mus_fx
 +               lda freq_lo-1,y
@@ -108,20 +108,20 @@ mus_melody      dec mel_dur
                 lda freq_hi-1,y
                 sta mel_fhi
                 lda #$48
-                sta $d40c               ; attacco morbido
+                sta $d40c               ; soft attack
                 lda #$ca
-                sta $d40d               ; sustain alto, rilascio dolce
+                sta $d40d               ; high sustain, gentle release
                 lda #BEND
                 sta mel_bend
                 lda #0
                 sta vib_t
                 sta vib_phase
                 lda #$11
-                sta SID_V2_CTRL         ; onda triangolare
-                ; --- effetti del fischio, a ogni interrupt
+                sta SID_V2_CTRL         ; triangle wave
+                ; --- whistle effects, at every interrupt
 mus_fx          ldx mel_bend
                 beq mus_vib
-                dec mel_bend            ; strisciata: parte circa un semitono sotto e sale
+                dec mel_bend            ; scoop: starts about a semitone below and rises
                 jsr mus_shift
                 jmp mus_sub
 mus_vib         lda vib_t
@@ -144,7 +144,7 @@ mus_vib         lda vib_t
                 jsr mus_shift
                 pla
                 bmi mus_sub
-                lda mel_flo             ; nota + scostamento
+                lda mel_flo             ; note + offset
                 clc
                 adc mus_tmp
                 sta SID_V2_FREQ_LO
@@ -152,7 +152,7 @@ mus_vib         lda vib_t
                 adc mus_tmp+1
                 sta SID_V2_FREQ_HI
 mus_exit        jmp KERNAL_IRQ_EXIT
-mus_sub         lda mel_flo             ; nota - scostamento
+mus_sub         lda mel_flo             ; note - offset
                 sec
                 sbc mus_tmp
                 sta SID_V2_FREQ_LO
@@ -166,7 +166,7 @@ mus_base        lda mel_flo
                 sta SID_V2_FREQ_HI
                 jmp KERNAL_IRQ_EXIT
 
-; mus_tmp = byte alto della frequenza moltiplicato per 2^X: ogni unita' vale circa lo 0,4% della nota
+; mus_tmp = frequency high byte times 2^X: each unit is about 0.4% of the note
 mus_shift       lda #0
                 sta mus_tmp+1
                 lda mel_fhi
@@ -178,8 +178,8 @@ mus_shift       lda #0
 +               sta mus_tmp
                 rts
 
-; vibrato: 12 passi per oscillazione (circa 5 al secondo). Bit 7 = sotto la nota,
-; valore = ampiezza (1 = 0,4%, 2 = 0,8%, 3 = 1,6%), 0 = nota esatta
+; vibrato: 12 steps per cycle (about 5 per second). Bit 7 = below the note,
+; value = depth (1 = 0.4%, 2 = 0.8%, 3 = 1.6%), 0 = exact note
 vib_tab         .byte 0, 2, 3, 3, 2, 0, 0, $82, $83, $83, $82, 0
 
 mus_tempo       .byte 1
@@ -197,15 +197,15 @@ vib_phase       .byte 0
 mus_tmp         .word 0
 
 ; ---------------------------------------------------------------------------
-; Tabella delle frequenze SID (PAL), da do1 a fa7. Nota n (1 = do1) -> freq[n-1].
+; SID frequency table (PAL), from C1 to F7. Note n (1 = C1) -> freq[n-1].
 ; ---------------------------------------------------------------------------
 NOTES           = 78
 sid_freqs       = round(440.0 * 2.0 ** ((range(NOTES) - 45) / 12.0) * 16777216.0 / 985248.0)
 freq_lo         .byte <sid_freqs
 freq_hi         .byte >sid_freqs
 
-; nomi delle note: ottava 1 = da 1 a 12, ottava 2 = da 13 a 24, ...
-nR   = 0                        ; pausa
+; note names: octave 1 = 1 to 12, octave 2 = 13 to 24, ...
+nR   = 0                        ; rest
 nC1  = 1
 nD1  = 3
 nF1  = 6
@@ -224,34 +224,34 @@ nE7  = 77
 nF7  = 78
 
 ; ---------------------------------------------------------------------------
-; Strumenti dell'accompagnamento (voce 1). Indice 0 non usato.
+; Accompaniment instruments (voice 1). Index 0 is not used.
 ; ---------------------------------------------------------------------------
-iBASS  = 1                      ; basso sulla fondamentale dell'accordo
-iFIFTH = 2                      ; basso sulla quinta
-iTICK  = 3                      ; colpetto secco (non usato nello schema attuale)
-iDRUM  = 4                      ; colpo di tamburo
+iBASS  = 1                      ; bass on the chord root
+iFIFTH = 2                      ; bass on the fifth
+iTICK  = 3                      ; dry tick (not used in the current pattern)
+iDRUM  = 4                      ; drum hit
 
-; Il volume di una voce SID si regola solo col livello di sustain (cifra alta di ins_sr).
-ins_ctrl        .byte 0, $41, $41, $81, $81         ; forma d'onda + gate
-ins_ad          .byte 0, $09, $09, $02, $07         ; attacco/decadimento
-ins_sr          .byte 0, $59, $59, $00, $05         ; sustain/rilascio
-ins_noff        .byte 0, 0, 7, $ff, $ff             ; semitoni sopra la fondamentale ($ff = rumore)
-ins_nfreq       .byte 0, 0, 0, $50, $12             ; altezza del rumore
+; The volume of a SID voice can only be set with the sustain level (high digit of ins_sr).
+ins_ctrl        .byte 0, $41, $41, $81, $81         ; waveform + gate
+ins_ad          .byte 0, $09, $09, $02, $07         ; attack/decay
+ins_sr          .byte 0, $59, $59, $00, $05         ; sustain/release
+ins_noff        .byte 0, 0, 7, $ff, $ff             ; semitones above the root ($ff = noise)
+ins_nfreq       .byte 0, 0, 0, $50, $12             ; noise pitch
 
-; Schema di una battuta (16 semicrome): basso lungo (una semiminima), tamburo, due bassi corti;
-; nella seconda meta' lo stesso sulla quinta. 0 = lascia risuonare la nota precedente.
+; Pattern of one bar (16 sixteenths): long bass (a quarter note), drum, two short basses;
+; the second half is the same on the fifth. 0 = let the previous note ring.
 acc_pattern     .byte iBASS, 0, 0, 0, iDRUM, 0, iBASS, iBASS
                 .byte iFIFTH, 0, 0, 0, iDRUM, 0, iFIFTH, iFIFTH
 
-; fondamentale dell'accordo di ciascuna delle 16 battute
-;                     Rem   Rem   Do    Rem   Rem   Fa    Do    La
+; chord root of each of the 16 bars
+;                     Dm    Dm    C     Dm    Dm    F     C     A
 bar_root        .byte nD1,  nD1,  nC1,  nD1,  nD1,  nF1,  nC1,  nA1
-;                     Rem   Rem   Sib   Fa    Solm  La    Rem   Rem
+;                     Dm    Dm    Bb    F     Gm    A     Dm    Dm
                 .byte nD1,  nD1,  nBb1, nF1,  nG1,  nA1,  nD1,  nD1
 
 ; ---------------------------------------------------------------------------
-; Melodia: coppie nota, durata in semicrome. $ff = fine (si ricomincia).
-; Ogni riga e' una battuta (16 semicrome).
+; Melody: pairs of note, length in sixteenths. $ff = end (start again).
+; Each line is one bar (16 sixteenths).
 ; ---------------------------------------------------------------------------
 mel_data        .byte nA6, 8, nF6, 2, nG6, 2, nA6, 4
                 .byte nD7, 12, nR, 4

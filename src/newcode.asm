@@ -1,56 +1,56 @@
 ; ============================================================================
-; THE DUEL - codice nuovo (2026), incluso da theduel.asm nello spazio libero
-; $1A85-$1F3F quando si assembla con NEWVER=1.
+; THE DUEL - new code (2026), included by theduel.asm in the free space
+; $1A85-$1F3F when assembling with NEWVER=1.
 ;
-;   - schermata splash con menu di scelta della modalita' (joystick in porta 1)
-;   - giocatore 2 guidato dal computer, con tre livelli di difficolta'
+;   - splash screen with the game mode menu (joystick in port 1)
+;   - player 2 driven by the computer, with three difficulty levels
 ;
-; Le variabili stanno qui e non in pagina zero, perche' il gioco a ogni round
-; riempie di 1 tutta la pagina zero da $10 in su.
+; The variables live here and not in zero page, because at every round the game
+; fills the whole zero page from $10 upwards with 1.
 ; ============================================================================
 
-SPLASH_BITMAP   = $6000         ; banco VIC 1: bitmap della splash
-SPLASH_SCREEN   = $5c00         ; banco VIC 1: matrice video della splash
-SPLASH_COLORS   = $3000         ; copia dei colori (da portare in $d800 a ogni visualizzazione)
-LABEL_SPRITES   = $5800         ; 4 sprite con la scritta del menu (puntatori $60-$63)
+SPLASH_BITMAP   = $6000         ; VIC bank 1: splash bitmap
+SPLASH_SCREEN   = $5c00         ; VIC bank 1: splash screen matrix
+SPLASH_COLORS   = $3000         ; copy of the colours (moved to $d800 each time the splash is shown)
+LABEL_SPRITES   = $5800         ; 4 sprites with the menu label (pointers $60-$63)
 COLOR_RAM       = $d800
 
-MODES           = 4             ; 0 = due giocatori, 1-3 = contro il computer
+MODES           = 4             ; 0 = two players, 1-3 = against the computer
 
                 .weak
-AUTOMODE        = 0             ; solo per le prove: -D AUTOMODE=n salta il menu e parte in modalita' n
+AUTOMODE        = 0             ; for testing only: -D AUTOMODE=n skips the menu and starts in mode n
                 .endweak
-AI_EVERY          = 8             ; il computer decide una volta ogni AI_EVERY giri del ciclo principale
+AI_EVERY          = 8             ; the computer decides once every AI_EVERY passes of the main loop
 
-game_mode       .byte 0         ; modalita' scelta nel menu
-installed       .byte 0         ; 1 = dati della splash gia' sistemati
-splash_bg       .byte 0         ; colore di sfondo della splash
-ai_joy          .byte $ff       ; joystick virtuale del computer (stesso formato di $dc00: bit a 0 = premuto)
+game_mode       .byte 0         ; mode chosen in the menu
+installed       .byte 0         ; 1 = splash data already installed
+splash_bg       .byte 0         ; splash background colour
+ai_joy          .byte $ff       ; the computer's virtual joystick (same format as $dc00: bit at 0 = pressed)
 ai_div          .byte 1
-ai_timer        .byte 0         ; conto alla rovescia generico (in decisioni)
-ai_rnd          .byte $a7       ; generatore casuale
-ai_dmag         .byte 0         ; distanza verticale dalla linea di tiro (valore assoluto)
-ai_dneg         .byte 0         ; 0 = il computer e' piu' in basso del bersaglio, 1 = piu' in alto
-ai_rise         .byte 0         ; quanto sale/scende un colpo in diagonale prima di arrivare al bersaglio
-ai_flank        .byte 0         ; > 0: linea di tiro chiusa da un proprio cactus, si sposta per un colpo in diagonale
-ai_flankdir     .byte 0         ; direzione dello spostamento ($fe su, $fd giu')
+ai_timer        .byte 0         ; general countdown (in decisions)
+ai_rnd          .byte $a7       ; random generator
+ai_dmag         .byte 0         ; vertical distance from the line of fire (absolute value)
+ai_dneg         .byte 0         ; 0 = the computer is lower than the target, 1 = higher
+ai_rise         .byte 0         ; how much a diagonal shot rises/falls before reaching the target
+ai_flank        .byte 0         ; > 0: line of fire blocked by one of its own cacti, moving to set up a diagonal shot
+ai_flankdir     .byte 0         ; direction of that move ($fe up, $fd down)
 ai_rowcur       .byte 0
 ai_rowend       .byte 0
 lbl_idx         .byte 0
 chr_i           .byte 0
 
-; Parametri per livello: easy, medium, hard (tempi in decisioni, circa 13 ms l'una)
-ai_reload       .byte 28, 14, 7         ; pausa tra un colpo caricato e il successivo
-ai_aimhold      .byte 45, 22, 8         ; tempo di mira prima di sparare
-ai_pause        .byte 60, 25, 5         ; pausa dopo lo sparo
-ai_tol          .byte 26, 13, 7         ; quanto puo' essere fuori linea quando decide di sparare
-ai_movemask     .byte $01, $00, $00     ; easy: si muove solo meta' delle volte
-ai_dodge        .byte 0, 1, 2           ; schivata: 0 = mai, 1 = solo col proiettile vicino, 2 = sempre
-ai_diag         .byte 0, 0, 1           ; 1 = usa anche i colpi in diagonale
-ai_careful      .byte 0, 1, 1           ; 1 = non spara se il colpo finirebbe su un proprio cactus
+; Parameters per level: easy, medium, hard (times in decisions, about 13 ms each)
+ai_reload       .byte 28, 14, 7         ; pause between loading one bullet and the next
+ai_aimhold      .byte 45, 22, 8         ; aiming time before shooting
+ai_pause        .byte 60, 25, 5         ; pause after the shot
+ai_tol          .byte 26, 13, 7         ; how far off line it may be when it decides to shoot
+ai_movemask     .byte $01, $00, $00     ; easy: moves only half of the time
+ai_dodge        .byte 0, 1, 2           ; dodging: 0 = never, 1 = only when the bullet is close, 2 = always
+ai_diag         .byte 0, 0, 1           ; 1 = also uses diagonal shots
+ai_careful      .byte 0, 1, 1           ; 1 = does not shoot if the bullet would hit one of its own cacti
 
 ; ---------------------------------------------------------------------------
-; Lettura del joystick del giocatore 2: sostituisce ogni LDA $DC00 del gioco.
+; Player 2 joystick read: replaces every LDA $DC00 in the game.
 ; ---------------------------------------------------------------------------
 joy2_read       lda game_mode
                 bne +
@@ -59,25 +59,25 @@ joy2_read       lda game_mode
 +               lda ai_joy
                 rts
 
-; Chiamata a ogni giro del ciclo principale, tra lo stato di G1 e quello di G2.
+; Called at every pass of the main loop, between the P1 state and the P2 state.
 ai_hook         lda game_mode
                 beq +
                 jsr ai_think
 +               jmp main_p2
 
 ; ---------------------------------------------------------------------------
-; Il computer decide cosa fare e lo scrive in ai_joy.
+; The computer decides what to do and writes it to ai_joy.
 ; ---------------------------------------------------------------------------
 ai_think        lda P2_STATE
                 cmp #$3b
                 bne +
-                lda CIA1_PRB            ; computer a terra: e' l'umano, col suo fuoco,
-                sta ai_joy              ; ad avviare il round successivo
+                lda CIA1_PRB            ; computer down: it is the human, with their fire button,
+                sta ai_joy              ; who starts the next round
                 rts
 +               lda P1_STATE
                 cmp #$2e
                 bcc +
-                lda #$ff                ; avversario colpito o a terra: il computer si ferma
+                lda #$ff                ; opponent hit or down: the computer stops
                 sta ai_joy
                 rts
 +               dec ai_div
@@ -91,9 +91,9 @@ ai_think        lda P2_STATE
                 beq +
                 dec ai_timer
 +               ldx game_mode
-                dex                     ; X = livello 0-2, indice nelle tabelle
+                dex                     ; X = level 0-2, index into the tables
                 jsr ai_delta
-                jsr ai_dodge_check      ; carry a 1 = sta schivando
+                jsr ai_dodge_check      ; carry set = dodging
                 php
                 lda P2_STATE
                 cmp #$34
@@ -104,35 +104,35 @@ ai_think        lda P2_STATE
                 beq ai_loading
                 cmp #$3a
                 beq ai_done
-                ; --- $35-$37: in mira
+                ; --- $35-$37: aiming
                 lda VIC_SPR_ENA
-                bmi ai_move             ; proprio proiettile in volo: puo' solo muoversi
+                bmi ai_move             ; own bullet in flight: it can only move
                 lda ai_timer
                 beq ai_fire_now
-                lda P2_STATE            ; tiene premuto il fuoco e la direzione di mira scelta
+                lda P2_STATE            ; holds fire and the chosen aim direction
                 tay
                 lda ai_aimjoy-$35,y
                 sta ai_joy
 ai_done         plp
                 rts
 
-ai_fire_now     lda ai_pause,x          ; rilascia il fuoco (ai_joy e' gia' $ff): parte il colpo
+ai_fire_now     lda ai_pause,x          ; releases fire (ai_joy is already $ff): the shot goes off
                 sta ai_timer
                 plp
                 rts
 
-ai_loading      lda ai_reload,x         ; fuoco rilasciato, poi una pausa
+ai_loading      lda ai_reload,x         ; fire released, then a pause
                 sta ai_timer
                 bne ai_move
 
 ai_empty        lda ai_timer
                 bne ai_move
-                lda #$ef                ; preme il fuoco: carica un colpo
+                lda #$ef                ; presses fire: loads one bullet
                 sta ai_joy
                 bne ai_move
 
 ai_normal       plp
-                bcs ai_rts              ; schivando non mira
+                bcs ai_rts              ; no aiming while dodging
                 lda ai_timer
                 bne ai_align
                 lda ai_flank
@@ -140,11 +140,11 @@ ai_normal       plp
                 lda ai_dmag
                 cmp ai_tol,x
                 bcs ai_try_diag
-                lda #12                 ; in linea: il colpo dritto parte 12-13 pixel sotto lo sprite
+                lda #12                 ; in line: the straight shot starts 12-13 pixels below the sprite top
                 ldy #13
                 jsr ai_blocked
                 bcs ai_start_flank
-                lda #$ef                ; fuoco, mira dritta
+                lda #$ef                ; fire, aiming straight
 ai_press        sta ai_joy
                 lda ai_aimhold,x
                 sta ai_timer
@@ -156,7 +156,7 @@ ai_try_diag     jsr ai_diag_shot
 
 ai_move         plp
                 bcs ai_rts2
-                ; --- si sposta in verticale verso la linea di tiro
+                ; --- moves vertically towards the line of fire
 ai_align        lda ai_dmag
                 beq ai_rts2
                 jsr ai_random
@@ -164,24 +164,24 @@ ai_align        lda ai_dmag
                 bne ai_rts2
                 lda ai_dneg
                 bne +
-                lda #$fe                ; su
+                lda #$fe                ; up
                 bne ++
-+               lda #$fd                ; giu'
++               lda #$fd                ; down
 +               and ai_joy
                 sta ai_joy
 ai_rts2         rts
 
-; Linea dritta chiusa da un proprio cactus: il livello che sa tirare in diagonale
-; si sposta verso la parte di campo con piu' spazio, gli altri aspettano.
+; Straight line blocked by one of its own cacti: the level that can shoot diagonally
+; moves towards the side of the field with more room, the others wait.
 ai_start_flank  lda ai_diag,x
                 beq ai_rts
                 lda #100
                 sta ai_flank
-                lda #$fd                ; giu'
+                lda #$fd                ; down
                 ldy VIC_SPR2_Y
                 cpy #$90
                 bcc +
-                lda #$fe                ; su
+                lda #$fe                ; up
 +               sta ai_flankdir
                 rts
 
@@ -195,9 +195,9 @@ ai_flanking     dec ai_flank
                 sta ai_joy
                 rts
 
-; Colpo in diagonale: possibile se la distanza verticale e' circa quanto il colpo
-; sale o scende nel tragitto, e se non finisce su un proprio cactus.
-; Ritorna carry a 1 e in A il joystick da premere.
+; Diagonal shot: possible if the vertical distance is about how much the bullet
+; rises or falls on its way, and if it does not hit one of its own cacti.
+; Returns carry set and in A the joystick value to press.
 ai_diag_shot    lda ai_diag,x
                 beq ai_ds_no
                 lda ai_dmag
@@ -208,27 +208,27 @@ ai_diag_shot    lda ai_diag,x
                 bcs ai_ds_no
                 lda ai_dneg
                 bne +
-                lda #-18                ; computer piu' in basso: all'altezza dei cactus
-                ldy #-5                 ; il colpo e' salito di 7-20 pixel
+                lda #-18                ; computer lower: by the time it reaches the cacti
+                ldy #-5                 ; the bullet has risen 7-20 pixels
                 jsr ai_blocked
                 bcs ai_ds_no
-                lda #$ee                ; fuoco + su
+                lda #$ee                ; fire + up
                 sec
                 rts
-+               lda #27                 ; computer piu' in alto: il colpo e' sceso
++               lda #27                 ; computer higher: the bullet has dropped
                 ldy #40
                 jsr ai_blocked
                 bcs ai_ds_no
-                lda #$ed                ; fuoco + giu'
+                lda #$ed                ; fire + down
                 sec
                 rts
 ai_ds_no        clc
                 rts
 
-; Guarda se un colpo del computer finirebbe su uno dei propri cactus (colonne 24-29
-; dello schermo). A e Y = prima e ultima riga di pixel del colpo quando passa di li',
-; relative alla Y dello sprite del computer. Ritorna carry a 1 se c'e' un cactus.
-; Conserva X. Usa cactus_ptr come puntatore temporaneo.
+; Checks whether a computer shot would hit one of its own cacti (screen columns
+; 24-29). A and Y = first and last pixel row of the bullet when it passes there,
+; relative to the Y of the computer's sprite. Returns carry set if a cactus is there.
+; Preserves X. Uses cactus_ptr as a temporary pointer.
 ai_blocked      pha
                 lda ai_careful,x
                 bne +
@@ -242,7 +242,7 @@ ai_blocked      pha
                 jsr ai_row
                 sta ai_rowcur
                 tay
-                lda #<($5000+24)       ; schermo del gioco, colonna 24
+                lda #<($5000+24)       ; game screen, column 24
                 sta cactus_ptr
                 lda #>($5000+24)
                 sta cactus_ptr+1
@@ -252,7 +252,7 @@ ai_blocked      pha
                 jmp -
 ai_blk_row      ldy #5
 -               lda (cactus_ptr),y
-                and #$7f                ; i cactus sono i caratteri $60-$6b e $e0-$eb
+                and #$7f                ; cacti are characters $60-$6b and $e0-$eb
                 cmp #$60
                 bcc +
                 cmp #$6c
@@ -278,7 +278,7 @@ ai_blk_next     lda cactus_ptr
                 inc cactus_ptr+1
 +               rts
 
-; Da scostamento rispetto allo sprite del computer a riga di schermo (0-24).
+; From an offset relative to the computer's sprite to a screen row (0-24).
 ai_row          clc
                 adc VIC_SPR2_Y
                 sec
@@ -290,10 +290,10 @@ ai_row          clc
                 lsr a
                 rts
 
-ai_aimjoy       .byte $ef, $ee, $ed     ; fuoco tenuto con mira dritta, alta, bassa
+ai_aimjoy       .byte $ef, $ee, $ed     ; fire held while aiming straight, up, down
 
-; Distanza verticale tra la linea di tiro del computer e il corpo del giocatore 1.
-; Calcola anche ai_rise per i colpi in diagonale (1 pixel in verticale ogni 4 in orizzontale).
+; Vertical distance between the computer's line of fire and player 1's body.
+; Also computes ai_rise for diagonal shots (1 pixel vertically every 4 horizontally).
 ai_delta        lda VIC_SPR2_Y
                 clc
                 adc #3
@@ -318,8 +318,8 @@ ai_delta        lda VIC_SPR2_Y
                 sta ai_rise
                 rts
 
-; Se un proiettile del giocatore 1 sta arrivando all'altezza del computer, si sposta.
-; Ritorna con carry a 1 se sta schivando.
+; If a player 1 bullet is coming in at the computer's height, it moves away.
+; Returns with carry set if it is dodging.
 ai_dodge_check  lda ai_dodge,x
                 beq ai_nododge
                 lda VIC_SPR_ENA
@@ -328,8 +328,8 @@ ai_dodge_check  lda ai_dodge,x
                 lda ai_dodge,x
                 cmp #2
                 beq +
-                lda VIC_SPR_XMSB        ; livello medio: reagisce solo quando il proiettile
-                and #$40                ; e' gia' nella meta' destra del campo
+                lda VIC_SPR_XMSB        ; medium level: reacts only when the bullet
+                and #$40                ; is already in the right half of the field
                 beq ai_nododge
 +               lda VIC_SPR6_Y
                 clc
@@ -337,19 +337,19 @@ ai_dodge_check  lda ai_dodge,x
                 sec
                 sbc VIC_SPR2_Y
                 cmp #$32
-                bcs ai_nododge          ; passa sopra o sotto
+                bcs ai_nododge          ; it passes above or below
                 cmp #$19
                 bcc +
-                lda #$fe                ; proiettile sulla meta' bassa: su
+                lda #$fe                ; bullet on the lower half: up
                 bne ++
-+               lda #$fd                ; proiettile sulla meta' alta: giu'
++               lda #$fd                ; bullet on the upper half: down
 +               sta ai_joy
                 sec
                 rts
 ai_nododge      clc
                 rts
 
-; Numero casuale in A (conserva X e Y).
+; Random number in A (preserves X and Y).
 ai_random       lda ai_rnd
                 asl a
                 bcc +
@@ -361,7 +361,7 @@ ai_random       lda ai_rnd
                 rts
 
 ; ---------------------------------------------------------------------------
-; Copia X pagine da ($10) a ($12).
+; Copies X pages from ($10) to ($12).
 ; ---------------------------------------------------------------------------
 copy_pages      ldy #0
 -               lda ($10),y
@@ -386,8 +386,8 @@ setptr          .macro src, dst
                 .endmacro
 
 ; ---------------------------------------------------------------------------
-; Chiamata una volta all'avvio, prima che il gioco copi la sua grafica a $4000:
-; porta bitmap, matrice e colori della splash dal file alle loro sedi.
+; Called once at startup, before the game copies its graphics to $4000:
+; moves the splash bitmap, matrix and colours from the file to their places.
 ; ---------------------------------------------------------------------------
 splash_install  lda installed
                 bne +
@@ -409,8 +409,8 @@ splash_install  lda installed
 +               rts
 
 ; ---------------------------------------------------------------------------
-; Mostra la splash e fa scegliere la modalita' col joystick in porta 1:
-; su/giu' (o sinistra/destra) cambiano la scelta, il fuoco avvia la partita.
+; Shows the splash and lets the player pick the mode with the joystick in port 1:
+; up/down (or left/right) change the choice, fire starts the match.
 ; ---------------------------------------------------------------------------
 splash_menu     sei
                 ldx #$ff
@@ -422,27 +422,27 @@ splash_menu     sei
                 sta SID_V2_CTRL
                 sta SID_V3_CTRL
                 sta VIC_SPR_XMSB
-                sta $d01b               ; sprite davanti allo sfondo
-                sta $d01c               ; sprite monocromatici
+                sta $d01b               ; sprites in front of the background
+                sta $d01c               ; single colour sprites
                 sta $d020
                 #setptr SPLASH_COLORS, COLOR_RAM
                 ldx #4
                 jsr copy_pages
                 lda splash_bg
                 sta $d021
-                lda #$78                ; matrice a $5c00, bitmap a $6000
+                lda #$78                ; matrix at $5c00, bitmap at $6000
                 sta $d018
                 lda #$18                ; multicolor
                 sta $d016
-                jsr label_cfg           ; sprite della scritta del menu (credits.asm)
-                jsr cred_init           ; scritte a rotazione sotto il titolo
+                jsr label_cfg           ; menu label sprites (credits.asm)
+                jsr cred_init           ; rotating texts under the title
                 jsr draw_label
                 lda #$00
-                sta $d417               ; nessun filtro
+                sta $d417               ; no filter
                 lda #$0f
                 sta SID_VOLUME
-                cli                     ; la musica (routine IRQ) suona anche nel menu
-                lda #$3b                ; schermo acceso, modo bitmap
+                cli                     ; the music (IRQ routine) plays in the menu too
+                lda #$3b                ; screen on, bitmap mode
                 sta VIC_CTRL1
                 lda #$ff
                 sta VIC_SPR_ENA
@@ -452,7 +452,7 @@ splash_menu     sei
                 jmp menu_start
                 .endif
 menu_wait       jsr joy_release
--               jsr menu_frame          ; un quadro: sprite del menu e dei crediti
+-               jsr menu_frame          ; one frame: menu and credits sprites
                 lda CIA1_PRB
                 and #$1f
                 cmp #$1f
@@ -461,12 +461,12 @@ menu_wait       jsr joy_release
                 and #$10
                 beq menu_start
                 tya
-                and #$05                ; su o sinistra: scelta precedente
+                and #$05                ; up or left: previous choice
                 cmp #$05
                 beq +
                 dec game_mode
                 dec game_mode
-+               inc game_mode           ; giu' o destra: scelta successiva
++               inc game_mode           ; down or right: next choice
                 lda game_mode
                 and #MODES-1
                 sta game_mode
@@ -480,23 +480,23 @@ menu_start      jsr joy_release
                 sta VIC_CTRL1
                 jmp game_init
 
-; Attende che il joystick 1 torni a riposo, con una pausa contro i rimbalzi.
+; Waits for joystick 1 to return to rest, with a debounce pause.
 joy_release     jsr +
 -               jsr menu_frame
                 lda CIA1_PRB
                 and #$1f
                 cmp #$1f
                 bne -
-+               ldy #3                  ; tre quadri
++               ldy #3                  ; three frames
 -               jsr menu_frame
                 dey
                 bne -
                 rts
 
-; Disegna negli sprite la scritta della modalita' corrente, usando i caratteri del gioco.
-draw_label      lda #0                  ; (gli sprite li azzera cred_init; qui si riscrivono tutti i 12 caratteri)
+; Draws the label of the current mode into the sprites, using the game's characters.
+draw_label      lda #0                  ; (cred_init clears the sprites; here all 12 characters are rewritten)
                 sta chr_i
-                lda game_mode           ; indice = modalita' * 12
+                lda game_mode           ; index = mode * 12
                 asl a
                 asl a
                 sta lbl_idx
@@ -505,7 +505,7 @@ draw_label      lda #0                  ; (gli sprite li azzera cred_init; qui s
                 sta lbl_idx
 -               ldx lbl_idx
                 lda menu_labels,x
-                sta $10                 ; ($10) = gfx_data + carattere * 8
+                sta $10                 ; ($10) = gfx_data + character * 8
                 lda #0
                 sta $11
                 asl $10
@@ -537,11 +537,11 @@ draw_label      lda #0                  ; (gli sprite li azzera cred_init; qui s
                 bne --
                 rts
 
-; posizione nei 4 sprite di ciascuno dei 12 caratteri della scritta (3 per sprite),
-; dalla riga 10 dello sprite in giu': le righe 0-6 sono di SELECT GAME TYPE
+; position in the 4 sprites of each of the 12 label characters (3 per sprite),
+; from sprite row 10 down: rows 0-6 belong to SELECT GAME TYPE
 menu_chr_off    .byte 30, 31, 32, 94, 95, 96, 158, 159, 160, 222, 223, 224
 
-; X,Y degli sprite: 0-3 la scritta, 4-7 la sua ombra
+; sprite X,Y: 0-3 the label, 4-7 its shadow
 menu_spr_pos    .byte 88, 206, 136, 206, 184, 206, 232, 206
                 .byte 90, 208, 138, 208, 186, 208, 234, 208
 

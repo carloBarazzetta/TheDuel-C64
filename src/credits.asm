@@ -1,66 +1,66 @@
 ; ============================================================================
-; THE DUEL - scritte a rotazione della splash (2026), incluso da newdata.asm.
+; THE DUEL - rotating splash texts (2026), included by newdata.asm.
 ;
-; Sotto il titolo compaiono a turno sei righe corte, con dissolvenza in entrata
-; e in uscita. Hanno lo stesso aspetto della scritta del menu (4 sprite bianchi
-; e 4 neri d'ombra, a doppia grandezza) e usano gli stessi 8 sprite: a ogni
-; quadro menu_frame li imposta per i crediti (in alto) e, passata quella zona
-; dello schermo, per il menu (in basso).
-; Carattere proprio di 5x7 punti in celle da 6: 4 caratteri per sprite, 16 per
-; riga; raddoppiati diventano lettere da 12x14 punti.
+; Six short lines appear in turn under the title, fading in and out.
+; They look like the menu label (4 text sprites and 4 black shadow
+; sprites, double size) and use the same 8 sprites: every frame
+; menu_frame sets them up for the credits (top) and, once the raster has
+; passed that area, for the menu (bottom).
+; Own 5x7 pixel font in 6 pixel cells: 4 characters per sprite, 16 per
+; line; doubled they become 12x14 pixel letters.
 ;
-; Nel file questo blocco sta in coda all'immagine; splash_install lo copia a
-; CREDITS_BASE, dove viene eseguito.
+; In the file this block comes after the picture; splash_install copies it to
+; CREDITS_BASE, where it runs.
 ; ============================================================================
 
-CREDITS_BASE    = $8100         ; RAM libera (a $8000 c'e' solo la finta intestazione di cartuccia)
-CRED_SPRITES    = $5a00         ; 4 sprite (puntatori $68-$6b), usati sia per il testo sia per l'ombra
-CRED_Y          = 91            ; subito sotto il titolo
-CRED_FADE       = 8             ; quadri per ogni passo di dissolvenza
-CRED_HOLD       = 85            ; quadri a colore pieno (in tutto circa 150 quadri = 3 secondi)
+CREDITS_BASE    = $8100         ; free RAM ($8000 only holds the fake cartridge header)
+CRED_SPRITES    = $5a00         ; 4 sprites (pointers $68-$6b), used for both text and shadow
+CRED_Y          = 91            ; just below the title
+CRED_FADE       = 8             ; frames per fade step
+CRED_HOLD       = 85            ; frames at full colour (about 150 frames = 3 seconds in all)
 CRED_LINES      = 6
-CAPTION_COLOR   = $05           ; SELECT GAME TYPE: verde
+CAPTION_COLOR   = $05           ; SELECT GAME TYPE: green
 
 credits_src
                 .logical CREDITS_BASE
 
-cred_phase      .byte 0         ; 0 = disegna (nascosta), 1 = entra, 2 = ferma, 3 = esce
+cred_phase      .byte 0         ; 0 = drawing (hidden), 1 = fading in, 2 = holding, 3 = fading out
 cred_timer      .byte 0
-cred_text       .byte 0         ; riga corrente
-cred_col        .byte 0         ; indice in cred_ramp
-cred_color      .byte 0         ; colore del testo
-cred_shadow     .byte 0         ; colore dell'ombra
-cred_enable     .byte 0         ; sprite accesi nella zona dei crediti
-cred_spr        .byte 0         ; sprite da disegnare
+cred_text       .byte 0         ; current line
+cred_col        .byte 0         ; index into cred_ramp
+cred_color      .byte 0         ; text colour
+cred_shadow     .byte 0         ; shadow colour
+cred_enable     .byte 0         ; sprites enabled in the credits area
+cred_spr        .byte 0         ; sprite to draw
 cred_row        .byte 0
 cred_b0         .byte 0
-cred_xoff       .byte 0         ; spostamento a destra della riga corrente
-cred_dst        .byte >CRED_SPRITES     ; pagina degli sprite in cui disegna cred_draw
+cred_xoff       .byte 0         ; shift to the right of the current line
+cred_dst        .byte >CRED_SPRITES     ; sprite page cred_draw draws into
 
-; colori della dissolvenza: il testo dal cielo (azzurro) al giallo, l'ombra al nero
+; fade colours: the text from the sky (light blue) to yellow, the shadow to black
 cred_ramp       .byte $0e, $0c, $0f, $07
 RAMP_LEN        = * - cred_ramp
 cred_ramp_sh    .byte $0e, $04, $06, $00
 
-; le righe con un numero dispari di caratteri vanno spostate di mezzo carattere
+; lines with an odd number of characters are shifted by half a character
 cred_xoffs      .byte 6, 0, 6, 0, 0, 0
 
 ; ---------------------------------------------------------------------------
-; Un quadro del menu: aspetta il pennello a meta' schermo e prepara gli sprite
-; per la scritta del menu, poi lo aspetta in fondo e li prepara per i crediti.
-; Conserva Y.
+; One menu frame: waits for the raster at mid screen and sets up the sprites
+; for the menu label, then waits for it at the bottom and sets them up for the credits.
+; Preserves Y.
 ; ---------------------------------------------------------------------------
 menu_frame      tya
                 pha
--               lda $d011               ; righe 140-255
+-               lda $d011               ; raster lines 140-255
                 bmi -
                 lda $d012
                 cmp #140
                 bcc -
                 jsr label_cfg
--               lda $d012               ; tra SELECT GAME TYPE (azzurra) e la scritta della
-                cmp #214                ; modalita' (bianca), che stanno negli stessi sprite,
-                bcc -                   ; si cambia colore: righe 221-225, a interrupt fermi
+-               lda $d012               ; between SELECT GAME TYPE (green) and the mode label
+                cmp #214                ; (white), which share the same sprites, the colour
+                bcc -                   ; is changed: raster lines 221-225, interrupts off
                 sei
 -               lda $d012
                 cmp #221
@@ -71,7 +71,7 @@ menu_frame      tya
                 sta $d029
                 sta $d02a
                 cli
--               lda $d011               ; righe da 280 in poi
+-               lda $d011               ; raster lines from 280 on
                 bpl -
                 lda $d012
                 cmp #24
@@ -82,7 +82,7 @@ menu_frame      tya
                 tay
                 rts
 
-; Sprite per la scritta del menu: 4 bianchi e 4 neri d'ombra, a doppia grandezza.
+; Sprites for the menu label: 4 for the text and 4 black for the shadow, double size.
 label_cfg       ldx #15
 -               lda menu_spr_pos,x
                 sta $d000,x
@@ -107,8 +107,8 @@ label_cfg       ldx #15
                 sta $d015
                 rts
 
-; Sprite per la riga dei crediti: come quelli del menu (stesse X), ma sotto il titolo
-; e con i colori della dissolvenza.
+; Sprites for the credits line: like the menu ones (same X), but under the title
+; and with the fade colours.
 cred_cfg        ldx #3
 -               txa
                 asl a
@@ -144,8 +144,8 @@ cred_cfg        ldx #3
                 sta $d015
                 rts
 
-; Azzera gli sprite, disegna in quelli del menu la riga fissa SELECT GAME TYPE
-; (sopra la scritta della modalita') e riparte dalla prima riga dei crediti.
+; Clears the sprites, draws the fixed SELECT GAME TYPE line into the menu ones
+; (above the mode label) and restarts from the first credits line.
 cred_init       lda #0
                 tax
 -               sta CRED_SPRITES,x
@@ -154,7 +154,7 @@ cred_init       lda #0
                 bne -
                 lda #>LABEL_SPRITES
                 sta cred_dst
-                lda #CRED_LINES         ; la riga dopo quelle a rotazione
+                lda #CRED_LINES         ; the line after the rotating ones
                 sta cred_text
                 lda #3
                 sta cred_spr
@@ -170,10 +170,10 @@ cred_init       lda #0
                 sta cred_enable
                 rts
 
-; Un passo, una volta per quadro.
+; One step, once per frame.
 cred_step       lda cred_phase
                 bne cs_fade
-                jsr cred_draw           ; fase 0: uno sprite per quadro, a sprite spenti
+                jsr cred_draw           ; phase 0: one sprite per frame, with the sprites off
                 inc cred_spr
                 lda cred_spr
                 cmp #4
@@ -193,18 +193,18 @@ cs_fade         dec cred_timer
                 cmp #2
                 beq cs_p2
                 bcs cs_p3
-                inc cred_col            ; fase 1: entra
+                inc cred_col            ; phase 1: fading in
                 ldx cred_col
                 cpx #RAMP_LEN-1
                 bne cs_setcol
                 inc cred_phase
                 lda #CRED_HOLD
                 bne cs_col_t
-cs_p2           inc cred_phase          ; fase 2 finita: esce
+cs_p2           inc cred_phase          ; phase 2 over: fade out
                 bne cs_setcol
-cs_p3           dec cred_col            ; fase 3: esce
+cs_p3           dec cred_col            ; phase 3: fading out
                 bpl cs_setcol
-                lda #0                  ; sparita: si passa alla riga successiva
+                lda #0                  ; gone: move on to the next line
                 sta cred_phase
                 sta cred_spr
                 sta cred_enable
@@ -224,8 +224,8 @@ cs_col_t        sta cred_timer
                 sta cred_shadow
                 rts
 
-; Disegna lo sprite cred_spr (4 caratteri) della riga cred_text.
-cred_draw       lda cred_spr            ; ($12) = pagina cred_dst + sprite * 64
+; Draws sprite cred_spr (4 characters) of line cred_text.
+cred_draw       lda cred_spr            ; ($12) = page cred_dst + sprite * 64
                 lsr a
                 lsr a
                 clc
@@ -237,7 +237,7 @@ cred_draw       lda cred_spr            ; ($12) = pagina cred_dst + sprite * 64
                 ror a
                 ror a
                 sta $12
-                lda cred_text           ; X = riga * 16 + sprite * 4
+                lda cred_text           ; X = line * 16 + sprite * 4
                 asl a
                 asl a
                 asl a
@@ -250,7 +250,7 @@ cred_draw       lda cred_spr            ; ($12) = pagina cred_dst + sprite * 64
                 tax
                 lda #0
                 sta cred_row
-cd_row          jsr cd_glyph            ; 4 caratteri da 6 punti = 3 byte
+cd_row          jsr cd_glyph            ; 4 characters of 6 pixels = 3 bytes
                 asl a
                 asl a
                 sta cred_b0
@@ -302,7 +302,7 @@ cd_row          jsr cd_glyph            ; 4 caratteri da 6 punti = 3 byte
                 bne cd_row
                 rts
 
-; A = riga cred_row (6 bit) del carattere cred_texts,x. Conserva X.
+; A = row cred_row (6 bits) of character cred_texts,x. Preserves X.
 cd_glyph        lda cred_texts,x
                 ldy #0
                 sty $11
@@ -319,7 +319,7 @@ cd_glyph        lda cred_texts,x
                 lda ($10),y
                 rts
 
-; Le righe, 16 caratteri l'una, centrate a mano.
+; The lines, 16 characters each, centred by hand.
                 .enc "tiny"
                 .cdef "  ", 0
                 .cdef "AZ", 1
@@ -335,16 +335,16 @@ cred_texts      .text "CARLO & LORENZO "
                 .text "    (C) 1985    "
                 .text "NEW A.I. VERSION"
                 .text "    (C) 2026    "
-                .text "SELECT GAME TYPE"       ; riga fissa sopra la scritta del menu
-                .cerror * - cred_texts != (CRED_LINES + 1) * 16, "le righe dei crediti devono essere di 16 caratteri"
+                .text "SELECT GAME TYPE"       ; fixed line above the menu label
+                .cerror * - cred_texts != (CRED_LINES + 1) * 16, "credits lines must be 16 characters long"
                 .enc "none"
 
-; Carattere 5x7: 8 byte per carattere (7 righe + 1 libero), punti nei bit 5-1.
+; 5x7 font: 8 bytes per character (7 rows + 1 spare), pixels in bits 5-1.
 glyph           .macro
                 .byte (\1)<<1, (\2)<<1, (\3)<<1, (\4)<<1, (\5)<<1, (\6)<<1, (\7)<<1, 0
                 .endmacro
 
-tiny_font       #glyph %00000,%00000,%00000,%00000,%00000,%00000,%00000 ; spazio
+tiny_font       #glyph %00000,%00000,%00000,%00000,%00000,%00000,%00000 ; space
                 #glyph %01110,%10001,%10001,%11111,%10001,%10001,%10001 ; A
                 #glyph %11110,%10001,%10001,%11110,%10001,%10001,%11110 ; B
                 #glyph %01110,%10001,%10000,%10000,%10000,%10001,%01110 ; C
