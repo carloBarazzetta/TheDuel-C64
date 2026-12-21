@@ -19,6 +19,7 @@ CRED_Y          = 91            ; subito sotto il titolo
 CRED_FADE       = 8             ; quadri per ogni passo di dissolvenza
 CRED_HOLD       = 85            ; quadri a colore pieno (in tutto circa 150 quadri = 3 secondi)
 CRED_LINES      = 6
+CAPTION_COLOR   = $0e           ; SELECT GAME TYPE: azzurro
 
 credits_src
                 .logical CREDITS_BASE
@@ -57,6 +58,19 @@ menu_frame      tya
                 cmp #140
                 bcc -
                 jsr label_cfg
+-               lda $d012               ; tra SELECT GAME TYPE (azzurra) e la scritta della
+                cmp #214                ; modalita' (bianca), che stanno negli stessi sprite,
+                bcc -                   ; si cambia colore: righe 221-225, a interrupt fermi
+                sei
+-               lda $d012
+                cmp #221
+                bcc -
+                lda #1
+                sta $d027
+                sta $d028
+                sta $d029
+                sta $d02a
+                cli
 -               lda $d011               ; righe da 280 in poi
                 bpl -
                 lda $d012
@@ -79,7 +93,7 @@ label_cfg       ldx #15
                 ora #(LABEL_SPRITES & $3fff) / 64
                 sta SPLASH_SCREEN+$3f8,x
                 sta SPLASH_SCREEN+$3fc,x
-                lda #1
+                lda #CAPTION_COLOR
                 sta $d027,x
                 lda #0
                 sta $d02b,x
