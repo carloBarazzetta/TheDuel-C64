@@ -1,10 +1,10 @@
-"""Disassembla THE DUEL dal D64 originale in sorgente 64tass.
+"""Disassembles THE DUEL from the original D64 into 64tass source.
 
-Uso:  python tools/disasm.py [--report]
+Usage:  python tools/disasm.py [--report]
 
-Segue il flusso del codice a partire dagli ingressi noti (ENTRIES) per
-distinguere codice e dati; tutto cio' che non viene raggiunto e' emesso come
-dati. Scrive src/theduel.asm e original/theduel.prg.
+Follows the code flow from the known entry points (ENTRIES) to tell code from
+data; everything that is not reached is emitted as data. Writes
+src/theduel.asm and original/theduel.prg.
 """
 import os
 import sys
@@ -16,7 +16,7 @@ D64 = os.path.join(ROOT, "TheDuel.D64")
 OUT = os.path.join(ROOT, "src", "theduel.asm")
 PRG = os.path.join(ROOT, "original", "theduel.prg")
 
-# Ingressi del codice: (indirizzo, nome, commento)
+# Code entry points: (address, name, comment)
 ENTRIES = [
     (0x1F40, "start", "entry from BASIC: SYS 8000. Installs a fake cartridge at $8000 and resets"),
     (0x1F60, "cold_start", "after the reset: sets vectors, CIA, VIC bank and copies the graphics to $4000"),
@@ -24,27 +24,27 @@ ENTRIES = [
     (0x08F0, "irq_music", "IRQ routine: music player"),
     (0x1A10, "print_credits", "prints the credits with CHROUT. Never called by the game (run from BASIC with SYS 6672)"),
 ]
-# Ingressi aggiuntivi trovati a mano (codice non raggiunto dal flusso)
+# Extra entry points found by hand (code the flow does not reach)
 EXTRA_ENTRIES = []
 
-# Tabelle di salto usate con JMP ($0008): (tabella byte bassi, tabella byte alti, voci)
+# Jump tables used with JMP ($0008): (low byte table, high byte table, entries)
 JUMP_TABLES = [
     (0x1078, 0x1088, 8),
     (0x10B4, 0x10C4, 8),
 ]
 
-# Byte che in realta' sono meta' di un indirizzo: indirizzo del byte -> ("<" o ">", destinazione)
+# Bytes that are really half of an address: byte address -> ("<" or ">", target)
 SYM_BYTES = {
-    0x1F57: ("<", 0x1F60), 0x1F58: (">", 0x1F60),   # vettore cartuccia: reset
-    0x1F59: ("<", 0x1F60), 0x1F5A: (">", 0x1F60),   # vettore cartuccia: NMI
-    0x1F6D: ("<", 0x08F0), 0x1F6E: (">", 0x08F0),   # vettore IRQ
+    0x1F57: ("<", 0x1F60), 0x1F58: (">", 0x1F60),   # cartridge vector: reset
+    0x1F59: ("<", 0x1F60), 0x1F5A: (">", 0x1F60),   # cartridge vector: NMI
+    0x1F6D: ("<", 0x08F0), 0x1F6E: (">", 0x08F0),   # IRQ vector
 }
-# Operandi immediati che sono meta' di un indirizzo: indirizzo dell'istruzione -> ("<" o ">", destinazione)
+# Immediate operands that are half of an address: instruction address -> ("<" or ">", target)
 SYM_IMM = {
-    0x1FF3: ("<", 0x0840), 0x1FF8: (">", 0x0840),   # vettore NMI = game_init
+    0x1FF3: ("<", 0x0840), 0x1FF8: (">", 0x0840),   # NMI vector = game_init
 }
 
-# Nomi dati dall'analisi: indirizzo -> (nome, commento)
+# Data names from the analysis: address -> (name, comment)
 NAMES = {
     0x0880: ("sid_init", "29 initial values of the SID registers"),
     0x0918: ("mus_v1_lo", "voice 1: frequency low byte, 8 notes"),
@@ -74,30 +74,30 @@ NAMES = {
     0x10C4: ("p2_state_hi", "player 2: jump table (high bytes)"),
 }
 
-# Modifiche della nuova versione, attive assemblando con NEWVER=1 (con NEWVER=0 si
-# ottiene l'originale): indirizzo -> (byte originali sostituiti, righe nuove).
-# Le righe nuove devono occupare esattamente gli stessi byte.
+# Changes of the new version, active when assembling with NEWVER=1 (NEWVER=0
+# gives the original): address -> (original bytes replaced, new lines).
+# The new lines must take up exactly the same number of bytes.
 JOY2_READS = [0x0F60, 0x0F8C, 0x0FA0, 0x0FB8, 0x0FD0, 0x1040, 0x104B, 0x10F3, 0x1133, 0x1163, 0x1250, 0x1910]
-PATCHES = {a: (3, ["jsr joy2_read"]) for a in JOY2_READS}   # joystick 2 vero oppure del computer
+PATCHES = {a: (3, ["jsr joy2_read"]) for a in JOY2_READS}   # real joystick 2 or the computer's
 PATCHES.update({
-    0x0897: (1, [".byte $00"]),                             # SID: nessuna voce passa dal filtro
-    0x08F0: (0x0C60 - 0x08F0, ['.include "music.asm"',      # nuova colonna sonora al posto del vecchio player
+    0x0897: (1, [".byte $00"]),                             # SID: no voice goes through the filter
+    0x08F0: (0x0C60 - 0x08F0, ['.include "music.asm"',      # new soundtrack in place of the old player
                                '.cerror * > $0c60, "music too long"',
                                ".fill $0c60 - *, $ea"]),
-    0x1075: (3, ["jmp ai_hook"]),                           # a ogni giro del ciclo: decisioni del computer
-    0x18AE: (3, ["jmp splash_menu"]),                       # fine partita: si torna al menu
-    0x1A85: (0x1F40 - 0x1A85, ['.include "newcode.asm"',    # spazio libero: codice nuovo
+    0x1075: (3, ["jmp ai_hook"]),                           # at every loop pass: computer decisions
+    0x18AE: (3, ["jmp splash_menu"]),                       # end of match: back to the menu
+    0x1A85: (0x1F40 - 0x1A85, ['.include "newcode.asm"',    # free space: new code
                                '.cerror * > $1f40, "new code too long"',
                                ".fill $1f40 - *, 0"]),
-    0x1FC3: (13, ["jsr splash_install", ".fill 10, $ea"]),  # all'avvio: sistema i dati della splash
-    0x1FF3: (2, ["lda #<splash_menu"]),                     # tasto RESTORE: si torna al menu
+    0x1FC3: (13, ["jsr splash_install", ".fill 10, $ea"]),  # at startup: installs the splash data
+    0x1FF3: (2, ["lda #<splash_menu"]),                     # RESTORE key: back to the menu
     0x1FF8: (2, ["lda #>splash_menu"]),
-    0x1FFD: (3, ["jmp splash_menu"]),                     # all'avvio: splash e menu invece del gioco
+    0x1FFD: (3, ["jmp splash_menu"]),                     # at startup: splash and menu instead of the game
 })
-# Righe aggiunte dopo la fine del programma originale nella nuova versione
+# Lines added after the end of the original program in the new version
 TAIL = ['.include "newdata.asm"']
 
-# Routine e punti del codice con un nome: indirizzo -> (nome, commento)
+# Named routines and code locations: address -> (name, comment)
 CODE_NAMES = {
     0x0C60: ("round_init", "start of a round: screen off, VIC registers, playfield redrawn"),
     0x0EC8: ("loop_delay", "short delay, then another pass of the main loop"),
@@ -158,7 +158,7 @@ CODE_NAMES = {
     0x1930: ("scroll_update", "when the match is over (a score of 9) scrolls the text on the bottom row"),
 }
 
-# Variabili in pagina zero: indirizzo -> nome
+# Zero page variables: address -> name
 ZP = {
     0x02: "score_p1", 0x03: "score_p2",
     0x04: "mus_v1_timer", 0x05: "mus_v1_pos", 0x06: "mus_v2_timer", 0x07: "mus_v2_pos",
@@ -174,8 +174,8 @@ ZP = {
     0x28: "p2_dead_wait_lo", 0x29: "p2_dead_wait_hi", 0x2A: "p2_blink_timer", 0x2B: "p2_blink",
     0x2C: "scroll_hold", 0x2D: "scroll_timer", 0x2E: "scroll_pos",
 }
-# $10-$15 durante l'inizializzazione sono usati come puntatori/variabili di comodo:
-# i nomi valgono solo nel codice di gioco compreso in questo intervallo.
+# $10-$15 are used as scratch pointers/variables during initialisation:
+# the names only apply to the game code inside this range.
 ZP_SCOPED = set(range(0x10, 0x16))
 ZP_SCOPE = (0x0EBC, 0x1A00)
 
@@ -208,7 +208,7 @@ HW.update({0xD415: "SID_FC_LO", 0xD416: "SID_FC_HI", 0xD417: "SID_RES_FILT"})
 raw = read_prg_from_d64(D64, "THE DUEL")
 BASE = raw[0] | raw[1] << 8
 mem = raw[2:]
-END = BASE + len(mem)  # esclusivo
+END = BASE + len(mem)  # exclusive
 
 
 def inside(a):
@@ -219,12 +219,12 @@ def byte(a):
     return mem[a - BASE]
 
 
-# ---------------------------------------------------------------- tracciamento
-code = {}        # indirizzo di inizio istruzione -> (mn, modo, operando)
-owner = {}       # indirizzo -> inizio dell'istruzione che lo contiene
-refs = {}        # indirizzo interno referenziato -> insieme di tipi ("jsr", "jmp", "br", "data")
+# ---------------------------------------------------------------- tracing
+code = {}        # instruction start address -> (mnemonic, mode, operand)
+owner = {}       # address -> start of the instruction that contains it
+refs = {}        # referenced internal address -> set of kinds ("jsr", "jmp", "br", "data")
 problems = []
-data_starts = set()   # inizi di tabelle lette con indirizzamento indicizzato
+data_starts = set()   # starts of tables read with indexed addressing
 READERS = ("lda", "ldx", "ldy", "cmp", "adc", "sbc", "ora", "and", "eor")
 
 for lo, hi, n in JUMP_TABLES:
@@ -251,19 +251,19 @@ def trace(start):
             if not inside(pc) or pc in code:
                 break
             if pc in data_starts and not first:
-                break  # il flusso sequenziale arriva su una tabella: il branch precedente e' sempre preso
+                break  # sequential flow runs into a table: the branch before it is always taken
             first = False
             if pc in owner:
-                problems.append("flusso entra a meta' istruzione a $%04X" % pc)
+                problems.append("flow enters the middle of an instruction at $%04X" % pc)
                 break
             op = byte(pc)
             if op not in OPS:
-                problems.append("opcode non documentato $%02X a $%04X" % (op, pc))
+                problems.append("undocumented opcode $%02X at $%04X" % (op, pc))
                 break
             mn, mode = OPS[op]
             n = LEN[mode]
             if pc + n > END or any((pc + k) in owner for k in range(1, n)):
-                problems.append("istruzione sovrapposta a $%04X" % pc)
+                problems.append("overlapping instruction at $%04X" % pc)
                 break
             if n == 1:
                 val = None
@@ -307,16 +307,16 @@ for t in list(SYM_BYTES.values()) + list(SYM_IMM.values()):
     ref(t[1], "data")
 for a in data_starts:
     if a in owner:
-        problems.append("tabella $%04X letta con indice ma decodificata come codice" % a)
+        problems.append("table $%04X is read with an index but was decoded as code" % a)
 
-# ---------------------------------------------------------------- etichette
+# ---------------------------------------------------------------- labels
 labels = {}
 entry_names = {a: (n, c) for a, n, c in ENTRIES}
 entry_names.update(NAMES)
 entry_names.update(CODE_NAMES)
 for a in sorted(set(refs) | set(entry_names) | set(EXTRA_ENTRIES) | data_starts):
     if a in owner and owner[a] != a:
-        continue  # dentro un'istruzione: si usa etichetta+offset
+        continue  # inside an instruction: label+offset is used
     if a in entry_names:
         labels[a] = entry_names[a][0]
     elif a in code:
@@ -330,7 +330,7 @@ for a in list(refs):
 
 
 def sym(a):
-    """Espressione simbolica per un indirizzo a 16 bit."""
+    """Symbolic expression for a 16-bit address."""
     if inside(a):
         if a in labels:
             return labels[a]
@@ -354,12 +354,12 @@ def operand(pc, mn, mode, val):
     if mode in ("abs", "abx", "aby", "ind", "rel"):
         s = sym(val)
         if mode in ("abs", "abx", "aby") and val < 0x100:
-            s = "@w " + s  # indirizzo assoluto in pagina zero: forza i 16 bit
+            s = "@w " + s  # absolute address in zero page: force 16 bits
         return FMT[mode] % s
     if mode != "imm" and val in ZP and (val not in ZP_SCOPED or ZP_SCOPE[0] <= pc < ZP_SCOPE[1]):
         used_zp.add(val)
         return FMT[mode].replace("$%02x", "%s") % ZP[val]
-    if val == 0x21 and mode == "zp":      # byte alto di una variabile a 16 bit
+    if val == 0x21 and mode == "zp":      # high byte of a 16-bit variable
         used_zp.add(val - 1)
         return "%s+1" % ZP[val - 1]
     return FMT[mode] % val
@@ -369,7 +369,7 @@ def symhalf(t):
     return t[0] + sym(t[1])
 
 
-# ---------------------------------------------------------------- emissione
+# ---------------------------------------------------------------- output
 out = []
 w = out.append
 
@@ -382,7 +382,7 @@ def line(addr, label, text, comment=""):
 
 
 def petscii(bs):
-    # 1-26 sono le lettere in codice schermo: mostrate in minuscolo
+    # 1-26 are the letters in screen code: shown in lower case
     return "".join(chr(b) if 32 <= b < 91 else chr(b + 96) if 1 <= b <= 26 else "." for b in bs)
 
 
@@ -391,7 +391,7 @@ patch_end = [None]
 
 
 def mark(a):
-    """Apre e chiude i blocchi .if NEWVER attorno alle zone modificate."""
+    """Opens and closes the .if NEWVER blocks around the changed areas."""
     if a == patch_end[0]:
         w("                .endif")
         patch_end[0] = None
@@ -408,7 +408,7 @@ def mark(a):
 
 
 def emit_data(a, b):
-    """Emette come dati l'intervallo [a, b)."""
+    """Emits the range [a, b) as data."""
     while a < b:
         mark(a)
         e = a + 1
@@ -469,7 +469,7 @@ while pc < END:
         mn, mode, val = code[pc]
         n = LEN[mode]
         if mn == "nop" and pc not in entry_names:
-            # raggruppa le sequenze di NOP
+            # group runs of NOPs
             e = pc + 1
             while e < END and e in code and code[e][0] == "nop" and e not in labels and e not in breaks:
                 e += 1
@@ -510,13 +510,13 @@ open(OUT, "w", encoding="ascii", newline="\n").write("\n".join(out) + "\n")
 open(PRG, "wb").write(raw)
 
 ncode = len(owner)
-print("programma $%04X-$%04X (%d byte): codice %d byte, dati %d byte, %d istruzioni, %d etichette"
+print("program $%04X-$%04X (%d bytes): code %d bytes, data %d bytes, %d instructions, %d labels"
       % (BASE, END - 1, len(mem), ncode, len(mem) - ncode, len(code), len(labels)))
 for p in problems:
-    print("ATTENZIONE:", p)
+    print("WARNING:", p)
 
 if "--report" in sys.argv:
-    # zone non raggiunte che non sono riempimento: possibili dati o codice nascosto
+    # unreached areas that are not padding: possible data or hidden code
     pc = BASE
     while pc < END:
         if pc in owner:
@@ -527,5 +527,5 @@ if "--report" in sys.argv:
             e += 1
         chunk = mem[pc - BASE:e - BASE]
         if len(set(chunk)) > 1:
-            print("dati $%04X-$%04X (%4d)  %s" % (pc, e - 1, e - pc, chunk[:24].hex(" ")))
+            print("data $%04X-$%04X (%4d)  %s" % (pc, e - 1, e - pc, chunk[:24].hex(" ")))
         pc = e

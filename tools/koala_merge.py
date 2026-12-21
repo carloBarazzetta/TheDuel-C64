@@ -1,11 +1,11 @@
-"""Unisce due immagini Koala: tiene la prima e prende dalla seconda solo le
-celle 4x8 che nell'immagine di partenza sono in buona parte verdi (i cactus).
+"""Merges two Koala pictures: keeps the first and takes from the second only
+the 4x8 cells that are largely green in the source picture (the cacti).
 
-Uso:  python tools/koala_merge.py base.kla verde.kla partenza.png uscita.kla
-                                  [--preview anteprima.png] [--min 0.25]
+Usage:  python tools/koala_merge.py base.kla green.kla source.png output.kla
+                                    [--preview preview.png] [--min 0.15]
 
-Le due immagini Koala devono avere lo stesso colore di sfondo
-(koala.py --bg N lo impone).
+The two Koala pictures must have the same background colour
+(koala.py --bg N forces it).
 """
 import argparse
 
@@ -16,7 +16,7 @@ from koala import PAL_RGB
 
 
 def render(kla):
-    """Koala -> immagine 320x200."""
+    """Koala -> 320x200 picture."""
     bmp, scr, col, bg = kla[2:8002], kla[8002:9002], kla[9002:10002], kla[10002]
     out = np.zeros((200, 160), dtype=int)
     for cell in range(1000):
@@ -36,12 +36,12 @@ def main():
     ap.add_argument("source")
     ap.add_argument("output")
     ap.add_argument("--preview")
-    ap.add_argument("--min", type=float, default=0.15, help="quota minima di punti verdi nella cella")
+    ap.add_argument("--min", type=float, default=0.15, help="minimum share of green pixels in the cell")
     a = ap.parse_args()
     base = bytearray(open(a.base, "rb").read())
     green = open(a.green, "rb").read()
     assert len(base) == len(green) == 10003
-    assert base[10002] == green[10002], "sfondi diversi: rifare la seconda con koala.py --bg"
+    assert base[10002] == green[10002], "different backgrounds: redo the second one with koala.py --bg"
 
     im = Image.open(a.source).convert("RGB")
     if im.size != (320, 200):
@@ -50,7 +50,7 @@ def main():
     r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
     is_green = (g > r * 1.04) & (g > b * 1.08) & (g - np.minimum(r, b) > 10)
     pick = is_green.reshape(25, 8, 40, 8).mean(axis=(1, 3)) >= a.min
-    # chiude i buchi: una cella tra due celle prese (a destra e sinistra, o sopra e sotto) si prende
+    # fill holes: a cell between two picked cells (left and right, or above and below) is picked too
     for _ in range(2):
         p = np.pad(pick, 1)
         pick = pick | (p[1:-1, :-2] & p[1:-1, 2:]) | (p[:-2, 1:-1] & p[2:, 1:-1])
@@ -64,7 +64,7 @@ def main():
     open(a.output, "wb").write(base)
     if a.preview:
         render(base).save(a.preview)
-    print(f"OK: {a.output} ({n} celle prese dalla seconda immagine)")
+    print(f"OK: {a.output} ({n} cells taken from the second picture)")
 
 
 if __name__ == "__main__":

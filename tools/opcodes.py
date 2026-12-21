@@ -1,6 +1,6 @@
-"""Tabella degli opcode 6502 documentati, condivisa da disasm.py e verify.py."""
+"""Table of the documented 6502 opcodes and D64 file extraction, shared by disasm.py and build.py."""
 
-OPS = {}  # opcode -> (mnemonico, modo)
+OPS = {}  # opcode -> (mnemonic, mode)
 
 
 def _add(mn, modes):
@@ -44,14 +44,14 @@ for _mn, _op in [("brk", 0x00), ("php", 0x08), ("clc", 0x18), ("plp", 0x28), ("s
 LEN = {"imp": 1, "acc": 1, "imm": 2, "zp": 2, "zpx": 2, "zpy": 2, "izx": 2, "izy": 2, "rel": 2,
        "abs": 3, "abx": 3, "aby": 3, "ind": 3}
 
-# (mnemonico, modo) -> opcode
+# (mnemonic, mode) -> opcode
 ENC = {v: k for k, v in OPS.items()}
 
-SPT = [21] * 17 + [19] * 7 + [18] * 6 + [17] * 5  # settori per traccia di un D64
+SPT = [21] * 17 + [19] * 7 + [18] * 6 + [17] * 5  # sectors per track of a D64
 
 
 def read_prg_from_d64(path, name):
-    """Estrae un file PRG (con i 2 byte di indirizzo) da un'immagine D64."""
+    """Extracts a PRG file (with its 2 address bytes) from a D64 image."""
     d = open(path, "rb").read()
 
     def off(t, s):
@@ -71,4 +71,4 @@ def read_prg_from_d64(path, name):
                     ft, fs = nt, ns
                 return out
         t, s = d[o], d[o + 1]
-    raise SystemExit("file %r non trovato nel D64" % name)
+    raise SystemExit("file %r not found in the D64" % name)
