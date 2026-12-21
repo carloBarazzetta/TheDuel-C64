@@ -14,7 +14,7 @@
 ; Unita' di tempo = una semicroma = TEMPO interrupt; una battuta = 16 unita'.
 ; ============================================================================
 
-TEMPO           = 8             ; interrupt per semicroma (8 = circa 114 semiminime al minuto)
+TEMPO           = 11            ; interrupt per semicroma (11 = circa 83 semiminime al minuto)
 GATE_OFF_AT     = 2             ; interrupt prima dell'unita' successiva in cui si chiudono le note
 VIB_DELAY       = 14            ; interrupt di nota tenuta prima che parta il vibrato
 BEND            = 4             ; durata in interrupt della "strisciata" iniziale del fischio
