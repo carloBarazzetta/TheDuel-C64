@@ -494,11 +494,7 @@ joy_release     jsr +
                 rts
 
 ; Disegna negli sprite la scritta della modalita' corrente, usando i caratteri del gioco.
-draw_label      lda #0
-                tax
--               sta LABEL_SPRITES,x
-                inx
-                bne -
+draw_label      lda #0                  ; (gli sprite li azzera cred_init; qui si riscrivono tutti i 12 caratteri)
                 sta chr_i
                 lda game_mode           ; indice = modalita' * 12
                 asl a
@@ -541,12 +537,13 @@ draw_label      lda #0
                 bne --
                 rts
 
-; posizione nei 4 sprite di ciascuno dei 12 caratteri della scritta (3 per sprite)
-menu_chr_off    .byte 0, 1, 2, 64, 65, 66, 128, 129, 130, 192, 193, 194
+; posizione nei 4 sprite di ciascuno dei 12 caratteri della scritta (3 per sprite),
+; dalla riga 10 dello sprite in giu': le righe 0-6 sono di SELECT GAME TYPE
+menu_chr_off    .byte 30, 31, 32, 94, 95, 96, 158, 159, 160, 222, 223, 224
 
 ; X,Y degli sprite: 0-3 la scritta, 4-7 la sua ombra
-menu_spr_pos    .byte 88, 226, 136, 226, 184, 226, 232, 226
-                .byte 90, 228, 138, 228, 186, 228, 234, 228
+menu_spr_pos    .byte 88, 206, 136, 206, 184, 206, 232, 206
+                .byte 90, 208, 138, 208, 186, 208, 234, 208
 
                 .enc "screen"
 menu_labels     .text "TWO  PLAYERS"

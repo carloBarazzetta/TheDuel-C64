@@ -16,8 +16,8 @@
 CREDITS_BASE    = $8100         ; RAM libera (a $8000 c'e' solo la finta intestazione di cartuccia)
 CRED_SPRITES    = $5a00         ; 4 sprite (puntatori $68-$6b), usati sia per il testo sia per l'ombra
 CRED_Y          = 91            ; subito sotto il titolo
-CRED_FADE       = 4             ; quadri per ogni passo di dissolvenza
-CRED_HOLD       = 85            ; quadri a colore pieno (in tutto circa 120 quadri = 2,4 secondi)
+CRED_FADE       = 8             ; quadri per ogni passo di dissolvenza
+CRED_HOLD       = 85            ; quadri a colore pieno (in tutto circa 150 quadri = 3 secondi)
 CRED_LINES      = 6
 
 credits_src
@@ -33,11 +33,16 @@ cred_enable     .byte 0         ; sprite accesi nella zona dei crediti
 cred_spr        .byte 0         ; sprite da disegnare
 cred_row        .byte 0
 cred_b0         .byte 0
+cred_xoff       .byte 0         ; spostamento a destra della riga corrente
+cred_dst        .byte >CRED_SPRITES     ; pagina degli sprite in cui disegna cred_draw
 
-; colori della dissolvenza: il testo dal cielo (azzurro) al bianco, l'ombra al nero
-cred_ramp       .byte $0e, $03, $0f, $01
+; colori della dissolvenza: il testo dal cielo (azzurro) al giallo, l'ombra al nero
+cred_ramp       .byte $0e, $0c, $0f, $07
 RAMP_LEN        = * - cred_ramp
 cred_ramp_sh    .byte $0e, $04, $06, $00
+
+; le righe con un numero dispari di caratteri vanno spostate di mezzo carattere
+cred_xoffs      .byte 6, 0, 6, 0, 0, 0
 
 ; ---------------------------------------------------------------------------
 ; Un quadro del menu: aspetta il pennello a meta' schermo e prepara gli sprite
@@ -95,8 +100,12 @@ cred_cfg        ldx #3
                 asl a
                 tay
                 lda menu_spr_pos,y
+                clc
+                adc cred_xoff
                 sta $d000,y
                 lda menu_spr_pos+8,y
+                clc
+                adc cred_xoff
                 sta $d008,y
                 lda #CRED_Y
                 sta $d001,y
@@ -121,13 +130,26 @@ cred_cfg        ldx #3
                 sta $d015
                 rts
 
-; Azzera gli sprite dei crediti e riparte dalla prima riga.
+; Azzera gli sprite, disegna in quelli del menu la riga fissa SELECT GAME TYPE
+; (sopra la scritta della modalita') e riparte dalla prima riga dei crediti.
 cred_init       lda #0
                 tax
 -               sta CRED_SPRITES,x
-                sta CRED_SPRITES+$100,x
+                sta LABEL_SPRITES,x
                 inx
                 bne -
+                lda #>LABEL_SPRITES
+                sta cred_dst
+                lda #CRED_LINES         ; la riga dopo quelle a rotazione
+                sta cred_text
+                lda #3
+                sta cred_spr
+-               jsr cred_draw
+                dec cred_spr
+                bpl -
+                lda #>CRED_SPRITES
+                sta cred_dst
+                lda #0
                 sta cred_phase
                 sta cred_text
                 sta cred_spr
@@ -142,6 +164,9 @@ cred_step       lda cred_phase
                 lda cred_spr
                 cmp #4
                 bne cs_rts
+                ldx cred_text
+                lda cred_xoffs,x
+                sta cred_xoff
                 lda #$ff
                 sta cred_enable
                 lda #1
@@ -186,11 +211,11 @@ cs_col_t        sta cred_timer
                 rts
 
 ; Disegna lo sprite cred_spr (4 caratteri) della riga cred_text.
-cred_draw       lda cred_spr            ; ($12) = CRED_SPRITES + sprite * 64
+cred_draw       lda cred_spr            ; ($12) = pagina cred_dst + sprite * 64
                 lsr a
                 lsr a
                 clc
-                adc #>CRED_SPRITES
+                adc cred_dst
                 sta $13
                 lda cred_spr
                 and #3
@@ -296,7 +321,8 @@ cred_texts      .text "CARLO & LORENZO "
                 .text "    (C) 1985    "
                 .text "NEW A.I. VERSION"
                 .text "    (C) 2026    "
-                .cerror * - cred_texts != CRED_LINES * 16, "le righe dei crediti devono essere di 16 caratteri"
+                .text "SELECT GAME TYPE"       ; riga fissa sopra la scritta del menu
+                .cerror * - cred_texts != (CRED_LINES + 1) * 16, "le righe dei crediti devono essere di 16 caratteri"
                 .enc "none"
 
 ; Carattere 5x7: 8 byte per carattere (7 righe + 1 libero), punti nei bit 5-1.
