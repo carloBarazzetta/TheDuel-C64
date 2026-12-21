@@ -5,8 +5,8 @@
 ; Brano originale in stile "spaghetti western", 16 battute in re minore:
 ;   voce 2 = fischio: onda triangolare acuta, attacco "strisciato" dal basso
 ;            e vibrato ampio che parte sulle note tenute
-;   voce 1 = accompagnamento che alterna tre strumenti: basso pizzicato,
-;            colpi di batteria (rumore) al galoppo, campana a inizio frase
+;   voce 1 = accompagnamento che alterna basso (note tenute) e colpi di
+;            batteria (rumore) al galoppo
 ; La voce 3 non viene mai toccata: serve al gioco per gli spari e per i
 ; numeri casuali.
 ;
@@ -25,10 +25,13 @@ irq_music_new   dec mus_tempo
                 lda mus_tempo
                 cmp #GATE_OFF_AT
                 bne +
-                lda acc_ctrl            ; chiude la nota dell'accompagnamento
+                ldx mus_step            ; chiude la nota dell'accompagnamento solo se subito dopo
+                lda acc_pattern,x       ; ne arriva un'altra: cosi' il basso resta tenuto
+                beq mus_gate2
+                lda acc_ctrl
                 and #$fe
                 sta SID_V1_CTRL
-                lda mel_dur
+mus_gate2       lda mel_dur
                 cmp #1
                 bne +
                 lda #$10                ; ultima unita' della nota: chiude anche il fischio
@@ -37,15 +40,12 @@ irq_music_new   dec mus_tempo
 
 mus_unit        lda #TEMPO
                 sta mus_tempo
-                ; --- accompagnamento: lo schema della battuta dice quale strumento suona
+                ; --- accompagnamento: lo schema ritmico dice quale strumento suona
                 ldx mus_bar
                 lda bar_root,x
                 sta acc_root
-                lda bar_pat,x
-                clc
-                adc mus_step
-                tax
-                lda acc_patterns,x
+                ldx mus_step
+                lda acc_pattern,x
                 beq acc_done            ; 0 = lascia risuonare
                 tax                     ; X = strumento
                 lda ins_noff,x
@@ -225,35 +225,27 @@ nF7  = 66
 ; ---------------------------------------------------------------------------
 ; Strumenti dell'accompagnamento (voce 1). Indice 0 non usato.
 ; ---------------------------------------------------------------------------
-iBASS  = 1                      ; basso pizzicato sulla fondamentale dell'accordo
+iBASS  = 1                      ; basso sulla fondamentale dell'accordo
 iFIFTH = 2                      ; basso sulla quinta
 iTICK  = 3                      ; colpetto secco (zoccoli)
 iDRUM  = 4                      ; colpo di tamburo
-iBELL  = 5                      ; campana, sulla quinta tre ottave e mezzo sopra
 
-ins_ctrl        .byte 0, $41, $41, $81, $81, $11    ; forma d'onda + gate
-ins_ad          .byte 0, $0a, $0a, $02, $07, $0b    ; attacco/decadimento
-ins_sr          .byte 0, $08, $08, $00, $05, $0b    ; sustain/rilascio
-ins_noff        .byte 0, 0, 7, $ff, $ff, 43         ; semitoni sopra la fondamentale ($ff = rumore)
-ins_nfreq       .byte 0, 0, 0, $50, $12, 0          ; altezza del rumore
+ins_ctrl        .byte 0, $41, $41, $81, $81         ; forma d'onda + gate
+ins_ad          .byte 0, $0b, $0b, $02, $07         ; attacco/decadimento
+ins_sr          .byte 0, $69, $69, $00, $05         ; sustain/rilascio
+ins_noff        .byte 0, 0, 7, $ff, $ff             ; semitoni sopra la fondamentale ($ff = rumore)
+ins_nfreq       .byte 0, 0, 0, $50, $12             ; altezza del rumore
 
-; Schemi ritmici di una battuta (16 semicrome), al galoppo
-acc_patterns
-pat_gallop      .byte iBASS, 0, iTICK, iTICK, iDRUM, 0, iTICK, iTICK
-                .byte iFIFTH, 0, iTICK, iTICK, iDRUM, 0, iTICK, iTICK
-pat_bell        .byte iBELL, 0, 0, 0, iDRUM, 0, iTICK, iTICK
-                .byte iBASS, 0, iTICK, iTICK, iDRUM, 0, iTICK, iTICK
+; Schema ritmico di una battuta (16 semicrome): il basso dura una semiminima,
+; poi tamburo e due colpetti. 0 = lascia risuonare la nota precedente.
+acc_pattern     .byte iBASS, 0, 0, 0, iDRUM, 0, iTICK, iTICK
+                .byte iFIFTH, 0, 0, 0, iDRUM, 0, iTICK, iTICK
 
-pG = pat_gallop - acc_patterns
-pB = pat_bell - acc_patterns
-
-; per ciascuna delle 16 battute: fondamentale dell'accordo e schema ritmico
+; fondamentale dell'accordo di ciascuna delle 16 battute
 ;                     Rem   Rem   Do    Rem   Rem   Fa    Do    La
 bar_root        .byte nD2,  nD2,  nC2,  nD2,  nD2,  nF2,  nC2,  nA2
 ;                     Rem   Rem   Sib   Fa    Solm  La    Rem   Rem
                 .byte nD2,  nD2,  nBb2, nF2,  nG2,  nA2,  nD2,  nD2
-bar_pat         .byte pB, pG, pG, pG, pB, pG, pG, pG
-                .byte pB, pG, pG, pG, pB, pG, pB, pG
 
 ; ---------------------------------------------------------------------------
 ; Melodia: coppie nota, durata in semicrome. $ff = fine (si ricomincia).
