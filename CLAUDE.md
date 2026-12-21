@@ -12,6 +12,7 @@ Python va invocato con il percorso completo (vedi istruzioni globali dell'utente
 
 - `python tools/disasm.py [--report]` — rigenera `src/theduel.asm` (sintassi 64tass) e `original/theduel.prg` da `TheDuel.D64`. Con `--report` elenca le zone trattate come dati.
 - `python tools/build.py [-D NOME=VALORE]` — assembla con 64tass (`tools/64tass/64tass.exe`, versione 1.60). Prima con `NEWVER=0`, e verifica che il risultato sia identico byte per byte all'originale; poi con `NEWVER=1` produce la nuova versione `build/theduel.prg`, il listato `build/theduel.lst` e il disco `build/TheDuel2.d64`. Va eseguito dopo ogni modifica.
+- `python tools/koala.py immagine.png uscita.kla [--preview anteprima.png] [--dither N] [--sat F] [--bright F] [--bg N]` — converte un'immagine in Koala multicolor scegliendo i colori per cella nello spazio Lab (servono Pillow e numpy). La splash in uso, `The_Duel_Splash_ChatGPT_C64_green.kla`, viene da `The_Duel_Splash_ChatGPT_smart_vivida.png` con `--bright 1.3 --sat 1.2`: sostituisce `The_Duel_Splash_ChatGPT_C64_OK.kla`, in cui i cactus erano venuti marroni.
 - Prova senza menu: `python tools/build.py -D AUTOMODE=3` fa partire subito la partita nella modalità indicata (1 easy, 2 medium, 3 hard). Ricordarsi di ricompilare senza l'opzione alla fine.
 - Schermata automatica da VICE (apre la finestra dell'emulatore, la chiude da solo dopo N cicli):
   `x64sc.exe -default -warp +sound -autostartprgmode 1 -limitcycles 15000000 -exitscreenshot build/shot.png -autostart build/theduel.prg`
