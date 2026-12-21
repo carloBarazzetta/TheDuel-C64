@@ -19,7 +19,7 @@ CRED_Y          = 91            ; subito sotto il titolo
 CRED_FADE       = 8             ; quadri per ogni passo di dissolvenza
 CRED_HOLD       = 85            ; quadri a colore pieno (in tutto circa 150 quadri = 3 secondi)
 CRED_LINES      = 6
-CAPTION_COLOR   = $0e           ; SELECT GAME TYPE: azzurro
+CAPTION_COLOR   = $05           ; SELECT GAME TYPE: verde
 
 credits_src
                 .logical CREDITS_BASE
