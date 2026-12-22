@@ -38,6 +38,10 @@ ai_flank        .byte 0         ; > 0: line of fire blocked by one of its own ca
 ai_flankdir     .byte 0         ; direction of that move ($fe up, $fd down)
 ai_rowcur       .byte 0
 ai_rowend       .byte 0
+ai_hmask        .byte $ff       ; horizontal move of the computer ($fb left, $f7 right, $ff none)
+ai_dodging      .byte 0         ; 1 = dodging a bullet
+ai_rel          .byte 0         ; where the incoming bullet would hit, in pixels from the top of the sprite
+ai_need         .byte 0
 
 ; Parameters per level: easy, medium, hard (times in decisions, about 13 ms each)
 ai_reload       .byte 28, 14, 7         ; pause between loading one bullet and the next
@@ -47,6 +51,7 @@ ai_tol          .byte 26, 13, 7         ; how far off line it may be when it dec
 ai_movemask     .byte $01, $00, $00     ; easy: moves only half of the time
 ai_dodge        .byte 0, 1, 2           ; dodging: 0 = never, 1 = only when the bullet is close, 2 = always
 ai_diag         .byte 0, 0, 1           ; 1 = also uses diagonal shots
+ai_xmin         .byte $20, $16, $0c     ; how far forward it goes with a loaded gun (sprite X: $3a = back, $0c = front)
 ai_careful      .byte 0, 1, 1           ; 1 = does not shoot if the bullet would hit one of its own cacti
 
 ; ---------------------------------------------------------------------------
@@ -57,6 +62,7 @@ joy2_read       lda game_mode
                 lda CIA1_PRA
                 rts
 +               lda ai_joy
+                and ai_hmask            ; plus the horizontal move chosen by ai_horiz
                 rts
 
 ; Called at every pass of the main loop, between the P1 state and the P2 state.
@@ -78,12 +84,15 @@ ai_think        lda P2_STATE
                 bne +
                 lda CIA1_PRB            ; computer down: it is the human, with their fire button,
                 sta ai_joy              ; who starts the next round
+                lda #$ff
+                sta ai_hmask
                 rts
 +               lda P1_STATE
                 cmp #$2e
                 bcc +
                 lda #$ff                ; opponent hit or down: the computer stops
                 sta ai_joy
+                sta ai_hmask
                 rts
 +               dec ai_div
                 beq +
@@ -100,6 +109,7 @@ ai_think        lda P2_STATE
                 jsr ai_delta
                 jsr ai_dodge_check      ; carry set = dodging
                 php
+                jsr ai_horiz
                 lda P2_STATE
                 cmp #$34
                 beq ai_normal
@@ -213,14 +223,14 @@ ai_diag_shot    lda ai_diag,x
                 bcs ai_ds_no
                 lda ai_dneg
                 bne +
-                lda #-18                ; computer lower: by the time it reaches the cacti
-                ldy #-5                 ; the bullet has risen 7-20 pixels
+                lda #-18                ; computer lower: by the time it reaches the cacti the
+                ldy #3                  ; bullet has risen 0-20 pixels (it depends on how far forward it is)
                 jsr ai_blocked
                 bcs ai_ds_no
                 lda #$ee                ; fire + up
                 sec
                 rts
-+               lda #27                 ; computer higher: the bullet has dropped
++               lda #19                 ; computer higher: the bullet has dropped
                 ldy #40
                 jsr ai_blocked
                 bcs ai_ds_no
@@ -323,9 +333,12 @@ ai_delta        lda VIC_SPR2_Y
                 sta ai_rise
                 rts
 
-; If a player 1 bullet is coming in at the computer's height, it moves away.
-; Returns with carry set if it is dodging.
-ai_dodge_check  lda ai_dodge,x
+; If a player 1 bullet is coming in at the computer's height, it moves away:
+; up or down, whichever is shorter, unless the edge of the field leaves no room
+; on that side. Returns with carry set if it is dodging.
+ai_dodge_check  lda #0
+                sta ai_dodging
+                lda ai_dodge,x
                 beq ai_nododge
                 lda VIC_SPR_ENA
                 and #$40
@@ -336,22 +349,99 @@ ai_dodge_check  lda ai_dodge,x
                 lda VIC_SPR_XMSB        ; medium level: reacts only when the bullet
                 and #$40                ; is already in the right half of the field
                 beq ai_nododge
-+               lda VIC_SPR6_Y
++               jsr ai_bullet_y
                 clc
                 adc #6
                 sec
                 sbc VIC_SPR2_Y
                 cmp #$32
                 bcs ai_nododge          ; it passes above or below
+                sta ai_rel
                 cmp #$19
-                bcc +
-                lda #$fe                ; bullet on the lower half: up
-                bne ++
-+               lda #$fd                ; bullet on the upper half: down
+                bcc ad_down
+                lda #$32                ; bullet on the lower half: up is shorter,
+                sec                     ; it takes $32 - ai_rel pixels
+                sbc ai_rel
+                sta ai_need
+                lda VIC_SPR2_Y
+                sec
+                sbc #$32                ; room above (the top limit is Y = $32)
+                cmp ai_need
+                bcs ad_go_up
+                bcc ad_go_down
+ad_down         lda #$ca                ; bullet on the upper half: down is shorter,
+                sec                     ; it takes ai_rel + 1 pixels
+                sbc VIC_SPR2_Y          ; room below (the bottom limit is Y = $ca)
+                cmp ai_rel
+                beq ad_go_up
+                bcs ad_go_down
+ad_go_up        lda #$fe
+                bne +
+ad_go_down      lda #$fd
 +               sta ai_joy
+                inc ai_dodging
                 sec
                 rts
 ai_nododge      clc
+                rts
+
+; A = the Y the player 1 bullet will have when it reaches the computer. Only the
+; level that shoots diagonally also follows diagonal bullets (1 pixel vertically
+; every 4 horizontally); the others just take the current Y.
+ai_bullet_y     lda ai_diag,x
+                beq ab_plain
+                lda b1_dy
+                beq ab_plain
+                lda VIC_SPR2_X          ; horizontal distance / 4 (the computer is past X = 256)
+                sec
+                sbc VIC_SPR6_X
+                tay
+                lda #0
+                bcc +
+                lda VIC_SPR_XMSB
+                and #$40
+                eor #$40                ; bullet still in the first 256 pixels: 256 / 4 more
++               sta ai_need
+                tya
+                lsr a
+                lsr a
+                clc
+                adc ai_need
+                sta ai_need
+                lda b1_dy
+                bmi +
+                lda VIC_SPR6_Y
+                clc
+                adc ai_need
+                rts
++               lda VIC_SPR6_Y
+                sec
+                sbc ai_need
+                rts
+ab_plain        lda VIC_SPR6_Y
+                rts
+
+; Horizontal move, added to ai_joy by joy2_read: with a loaded gun it advances
+; towards the opponent (as far as the level allows), so the bullet has less way
+; to go; while reloading or dodging it backs off.
+ai_horiz        ldy #$ff
+                lda ai_dodging
+                bne ah_back
+                lda P2_STATE
+                cmp #$34
+                beq ah_fwd
+                cmp #$38
+                beq ah_back
+                cmp #$39
+                beq ah_back
+                bne ah_set
+ah_fwd          lda ai_xmin,x
+                cmp VIC_SPR2_X
+                bcs ah_set
+                ldy #$fb                ; left
+                bne ah_set
+ah_back         ldy #$f7                ; right (the game stops it at the edge)
+ah_set          sty ai_hmask
                 rts
 
 ; Random number in A (preserves X and Y).
