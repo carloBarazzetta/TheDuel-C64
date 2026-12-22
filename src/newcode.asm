@@ -36,8 +36,6 @@ ai_flank        .byte 0         ; > 0: line of fire blocked by one of its own ca
 ai_flankdir     .byte 0         ; direction of that move ($fe up, $fd down)
 ai_rowcur       .byte 0
 ai_rowend       .byte 0
-lbl_idx         .byte 0
-chr_i           .byte 0
 
 ; Parameters per level: easy, medium, hard (times in decisions, about 13 ms each)
 ai_reload       .byte 28, 14, 7         ; pause between loading one bullet and the next
@@ -493,61 +491,6 @@ joy_release     jsr +
                 bne -
                 rts
 
-; Draws the label of the current mode into the sprites, using the game's characters.
-draw_label      lda #0                  ; (cred_init clears the sprites; here all 12 characters are rewritten)
-                sta chr_i
-                lda game_mode           ; index = mode * 12
-                asl a
-                asl a
-                sta lbl_idx
-                asl a
-                adc lbl_idx
-                sta lbl_idx
--               ldx lbl_idx
-                lda menu_labels,x
-                sta $10                 ; ($10) = gfx_data + character * 8
-                lda #0
-                sta $11
-                asl $10
-                rol $11
-                asl $10
-                rol $11
-                asl $10
-                rol $11
-                lda $11
-                clc
-                adc #>gfx_data
-                sta $11
-                ldx chr_i
-                lda menu_chr_off,x
-                tax
-                ldy #0
--               lda ($10),y
-                sta LABEL_SPRITES,x
-                inx
-                inx
-                inx
-                iny
-                cpy #8
-                bne -
-                inc lbl_idx
-                inc chr_i
-                lda chr_i
-                cmp #12
-                bne --
-                rts
-
-; position in the 4 sprites of each of the 12 label characters (3 per sprite),
-; from sprite row 10 down: rows 0-6 belong to SELECT GAME TYPE
-menu_chr_off    .byte 30, 31, 32, 94, 95, 96, 158, 159, 160, 222, 223, 224
-
-; sprite X,Y: 0-3 the label, 4-7 its shadow
+; sprite X,Y: 0-3 the menu texts, 4-7 their shadow
 menu_spr_pos    .byte 88, 206, 136, 206, 184, 206, 232, 206
                 .byte 90, 208, 138, 208, 186, 208, 234, 208
-
-                .enc "screen"
-menu_labels     .text "TWO  PLAYERS"
-                .text " CPU:  EASY "
-                .text "CPU:  MEDIUM"
-                .text " CPU:  HARD "
-                .enc "none"

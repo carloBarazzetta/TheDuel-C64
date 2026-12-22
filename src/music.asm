@@ -14,7 +14,7 @@
 ; Time unit = one sixteenth note = TEMPO interrupts; one bar = 16 units.
 ; ============================================================================
 
-TEMPO           = 11            ; interrupts per sixteenth note (11 = about 83 quarter notes per minute)
+TEMPO           = 10            ; interrupts per sixteenth note (10 = about 92 quarter notes per minute)
 GATE_OFF_AT     = 2             ; interrupts before the next unit at which notes are gated off
 VIB_DELAY       = 14            ; interrupts a note is held before the vibrato starts
 BEND            = 4             ; length in interrupts of the whistle's initial scoop

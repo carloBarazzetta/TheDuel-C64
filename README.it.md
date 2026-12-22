@@ -35,7 +35,7 @@ Due pistoleri si affrontano in un campo con sei cactus; ogni tanto un carro attr
 - I **cactus** fermano i proiettili, ma ognuno regge solo alcuni colpi prima di sparire. Anche il **carro** ferma i proiettili.
 - Il giocatore colpito preme il fuoco per iniziare il round successivo.
 
-Nel menu, muovi il joystick in porta 1 per scegliere `TWO PLAYERS`, `CPU: EASY`, `CPU: MEDIUM` o `CPU: HARD`, e premi il fuoco per partire.
+Nel menu, muovi il joystick in porta 1 per scegliere `HUMAN - HUMAN`, `HUMAN - AI EASY`, `HUMAN - AI MEDIUM` o `HUMAN - AI HARD`, e premi il fuoco per partire.
 
 ## Come avviarlo
 

@@ -19,7 +19,7 @@ CRED_Y          = 91            ; just below the title
 CRED_FADE       = 8             ; frames per fade step
 CRED_HOLD       = 85            ; frames at full colour (about 150 frames = 3 seconds in all)
 CRED_LINES      = 6
-CAPTION_COLOR   = $05           ; SELECT GAME TYPE: green
+CAPTION_COLOR   = $03           ; SELECT GAME TYPE: cyan
 
 credits_src
                 .logical CREDITS_BASE
@@ -36,6 +36,7 @@ cred_row        .byte 0
 cred_b0         .byte 0
 cred_xoff       .byte 0         ; shift to the right of the current line
 cred_dst        .byte >CRED_SPRITES     ; sprite page cred_draw draws into
+cred_rowoff     .byte 0         ; offset inside the sprite of the first row cred_draw writes (3 bytes per row)
 
 ; fade colours: the text from the sky (light blue) to yellow, the shadow to black
 cred_ramp       .byte $0e, $0c, $0f, $07
@@ -170,6 +171,35 @@ cred_init       lda #0
                 sta cred_enable
                 rts
 
+; Draws the label of the current mode into rows 10-16 of the menu sprites
+; (rows 0-6 hold SELECT GAME TYPE). Preserves the state of the rotating credits.
+draw_label      lda cred_text
+                pha
+                lda cred_spr
+                pha
+                lda #>LABEL_SPRITES
+                sta cred_dst
+                lda #30
+                sta cred_rowoff
+                lda game_mode
+                clc
+                adc #CRED_LINES+1
+                sta cred_text
+                lda #3
+                sta cred_spr
+-               jsr cred_draw
+                dec cred_spr
+                bpl -
+                lda #>CRED_SPRITES
+                sta cred_dst
+                lda #0
+                sta cred_rowoff
+                pla
+                sta cred_spr
+                pla
+                sta cred_text
+                rts
+
 ; One step, once per frame.
 cred_step       lda cred_phase
                 bne cs_fade
@@ -236,6 +266,7 @@ cred_draw       lda cred_spr            ; ($12) = page cred_dst + sprite * 64
                 lsr a
                 ror a
                 ror a
+                ora cred_rowoff
                 sta $12
                 lda cred_text           ; X = line * 16 + sprite * 4
                 asl a
@@ -329,6 +360,8 @@ cd_glyph        lda cred_texts,x
                 .cdef "((", 39
                 .cdef "))", 40
                 .cdef "..", 41
+                .cdef "<<", 42          ; "<>" = a dash with half a space on each side, in two cells
+                .cdef ">>", 43
 cred_texts      .text "CARLO & LORENZO "
                 .text "   BARAZZETTA   "
                 .text " ORIGINAL GAME  "
@@ -336,7 +369,11 @@ cred_texts      .text "CARLO & LORENZO "
                 .text "NEW A.I. VERSION"
                 .text "    (C) 2026    "
                 .text "SELECT GAME TYPE"       ; fixed line above the menu label
-                .cerror * - cred_texts != (CRED_LINES + 1) * 16, "credits lines must be 16 characters long"
+                .text "  HUMAN<>HUMAN  "       ; menu labels, one per game mode
+                .text " HUMAN<>AI EASY "
+                .text "HUMAN<>AI MEDIUM"
+                .text " HUMAN<>AI HARD "
+                .cerror * - cred_texts != (CRED_LINES + 1 + MODES) * 16, "credits lines must be 16 characters long"
                 .enc "none"
 
 ; 5x7 font: 8 bytes per character (7 rows + 1 spare), pixels in bits 5-1.
@@ -386,6 +423,8 @@ tiny_font       #glyph %00000,%00000,%00000,%00000,%00000,%00000,%00000 ; space
                 #glyph %00010,%00100,%01000,%01000,%01000,%00100,%00010 ; (
                 #glyph %01000,%00100,%00010,%00010,%00010,%00100,%01000 ; )
                 #glyph %00000,%00000,%00000,%00000,%00000,%01100,%01100 ; .
+                .byte 0, 0, 0, %000011, 0, 0, 0, 0                      ; left half of the dash
+                .byte 0, 0, 0, %110000, 0, 0, 0, 0                      ; right half of the dash
 
                 .here
 CREDITS_SIZE    = * - credits_src

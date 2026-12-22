@@ -35,7 +35,7 @@ Two gunmen face each other across a field with six cacti; every now and then a w
 - **Cacti** stop bullets, but each one only takes a few hits before it disappears. The **wagon** stops bullets too.
 - The player who was hit presses fire to start the next round.
 
-In the menu, move the joystick in port 1 to choose `TWO PLAYERS`, `CPU: EASY`, `CPU: MEDIUM` or `CPU: HARD`, and press fire to start.
+In the menu, move the joystick in port 1 to choose `HUMAN - HUMAN`, `HUMAN - AI EASY`, `HUMAN - AI MEDIUM` or `HUMAN - AI HARD`, and press fire to start.
 
 ## Running it
 
