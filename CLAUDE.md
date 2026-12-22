@@ -12,7 +12,7 @@ Python must be invoked with its full path (see the user's global instructions).
 
 - `python tools/disasm.py [--report]` — regenerates `src/theduel.asm` (64tass syntax) and `original/theduel.prg` from `TheDuel.D64`. With `--report` it lists the areas treated as data.
 - `python tools/build.py [-D NAME=VALUE]` — assembles with 64tass (`tools/64tass/64tass.exe`, version 1.60). First with `NEWVER=0`, checking that the result is byte-for-byte identical to the original; then with `NEWVER=1` it produces the new version `build/theduel.prg`, the listing `build/theduel.lst` and the disk image `build/TheDuel2.d64`. Run it after every change. It fails on the disk step if VICE still has `build/TheDuel2.d64` open: the user must close VICE first.
-- `python tools/koala.py picture.png output.kla [--preview preview.png] [--dither N] [--sat F] [--bright F] [--bg N]` — converts a picture to multicolor Koala, picking the colours per cell in Lab space (requires Pillow and numpy). `python tools/koala_merge.py base.kla green.kla source.png output.kla` keeps the first Koala picture and takes from the second only the cells that are green in the source picture. The splash in use, `The_Duel_Splash_ChatGPT_C64_green.kla`, is `The_Duel_Splash_ChatGPT_C64_OK.kla` (which the user prefers for the face and the rest of the picture, but which had brown cacti) with only the cactus cells taken from a conversion of `The_Duel_Splash_ChatGPT_smart_vivida.png` made with `koala.py --bright 1.3 --sat 1.2 --bg 8`. A full reconversion of the picture was tried and rejected by the user.
+- `python tools/koala.py picture.png output.kla [--preview preview.png] [--dither N] [--sat F] [--bright F] [--bg N]` — converts a picture to multicolor Koala, picking the colours per cell in Lab space (requires Pillow and numpy). `python tools/koala_merge.py base.kla green.kla source.png output.kla` keeps the first Koala picture and takes from the second only the cells that are green in the source picture. The splash in use, `The_Duel_Splash.kla`, is the earlier conversion kept locally in `TestImages/` (the `..._C64_OK.kla` file) (which the user prefers for the face and the rest of the picture, but which had brown cacti) with only the cactus cells taken from a conversion of `The_Duel_Splash_source.png` made with `koala.py --bright 1.3 --sat 1.2 --bg 8`. A full reconversion of the picture was tried and rejected by the user.
 - Testing without the menu: `python tools/build.py -D AUTOMODE=3` starts the match right away in the given mode (1 easy, 2 medium, 3 hard). Remember to rebuild without the option afterwards.
 - Automatic screenshot from VICE (opens the emulator window and closes it by itself after N cycles):
   `x64sc.exe -default -warp +sound -autostartprgmode 1 -limitcycles 15000000 -exitscreenshot build/shot.png -autostart build/theduel.prg`
@@ -46,12 +46,11 @@ The user prefers to listen to music changes himself: build and launch the game, 
 ## Contents
 
 - `TheDuel.D64` — standard 1541 disk image (35 tracks, 174848 bytes), disk name `SYSTEMS`. It holds a single file: `THE DUEL`, a 41-block PRG.
-- `The_Duel.png` — picture of the game screen (two-player western duel: two gunmen at the sides, cacti and wagon in the middle, score at the bottom).
-- `The_Duel_Splash_*.png`, `The_Duel_*_nearest.png`, `The_Duel_Pixel_Diether.png` — variants of a splash screen generated with AI (ChatGPT, Gemini) and their conversions to C64 graphics (320x200). They are successive attempts, not part of the original game.
-- `*_OK.png` / `*.kla` — the converted final versions. The `.kla` files are in Koala Painter format (multicolor, 10003 bytes, load address `$6000`):
-  - `The_Duel_Splash_ChatGPT_C64_green.kla` ↔ `The_Duel_Splash_ChatGPT_C64_green.png` (the one in use)
-  - `The_Duel_Splash_ChatGPT_C64_OK.kla` ↔ `The_Duel_Splash_ChatGPT_C64_OK.png`
-  - `The_Duel_Splash_Gemini_smart_c.kla` ↔ `The_Duel_Splash_Gemini_smart_C64_OK.png`
+- `The_Duel_Splash.kla` — the splash picture used by the build, in Koala Painter format (multicolor, 10003 bytes, load address `$6000`).
+- `The_Duel_Splash_source.png` — the AI-generated picture (320x200) the splash was converted from.
+- `TestImages/` — **not in the repository** (git-ignored, local only): all the other splash attempts and conversions, the earlier `.kla` files and a picture of the game screen. The user does not want the names of the AI tools used for the pictures to appear in the repository's file names.
+- `screenshots/` — screenshots used by the READMEs (`splash.png`, `game.png`), captured from VICE with `-exitscreenshot`.
+- `README.md` (English) and `README.it.md` (Italian) — keep the two in step when changing either. `LICENSE` — Apache 2.0, chosen by the user.
 - `TheDuel.ico` — icon.
 
 ## Goals

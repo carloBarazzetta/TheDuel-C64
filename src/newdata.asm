@@ -9,7 +9,7 @@
 ; To change the picture just change SPLASH_FILE.
 ; ============================================================================
 
-SPLASH_FILE     = "../The_Duel_Splash_ChatGPT_C64_green.kla"
+SPLASH_FILE     = "../The_Duel_Splash.kla"
 
 koala_bitmap    .binary SPLASH_FILE, 2, 8000
 koala_screen    .binary SPLASH_FILE, 8002, 1000
