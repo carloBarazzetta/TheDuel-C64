@@ -71,7 +71,7 @@ I commenti del sorgente e i messaggi degli strumenti sono in inglese.
 ## Crediti
 
 - Gioco originale (1985): Carlo e Lorenzo Barazzetta.
-- Versione 2026: Carlo Barazzetta. Il disassemblato, il nuovo codice e la nuova musica sono stati sviluppati con l'aiuto di un assistente di programmazione basato su IA; l'immagine iniziale è stata generata con strumenti di IA e convertita nella grafica del C64.
+- Versione 2026: Carlo Barazzetta. Il disassemblato, il nuovo codice e la nuova musica sono stati realizzati con [Claude Code](https://claude.com/claude-code); l'immagine iniziale è stata generata con strumenti di IA e convertita nella grafica del C64.
 
 ## Licenza
 

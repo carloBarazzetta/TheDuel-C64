@@ -200,6 +200,21 @@ draw_label      lda cred_text
                 sta cred_text
                 rts
 
+; Restarts the tune from its first bar (called with interrupts off).
+mus_reset       lda #0
+                sta mus_bar
+                sta mus_step
+                sta mel_pos
+                sta mel_bend
+                sta vib_t
+                sta vib_phase
+                sta SID_V1_CTRL
+                sta SID_V2_CTRL
+                lda #1
+                sta mus_tempo
+                sta mel_dur
+                rts
+
 ; One step, once per frame.
 cred_step       lda cred_phase
                 bne cs_fade
@@ -349,6 +364,53 @@ cd_glyph        lda cred_texts,x
                 ldy cred_row
                 lda ($10),y
                 rts
+
+; ---------------------------------------------------------------------------
+; End-of-match scroller: replaces the part of scroll_update that fetched the
+; next character from the original 128-character text. Returns in A the next
+; screen code of scroll_long. The position is 16 bits: scroll_pos plus
+; SCROLL_POS_HI, both set to 1 by the game at every round (it fills the zero
+; page with 1), so the first character read is at position $0102.
+; ---------------------------------------------------------------------------
+SCROLL_POS_HI   = $2f           ; free zero page byte, next to scroll_pos
+
+scroll_next     inc scroll_pos
+                bne +
+                inc SCROLL_POS_HI
++               lda scroll_pos
+                clc
+                adc #<(scroll_long - $0102)
+                sta cactus_ptr          ; temporary pointer
+                lda SCROLL_POS_HI
+                adc #>(scroll_long - $0102)
+                sta cactus_ptr+1
+                ldy #0
+                lda (cactus_ptr),y
+                cmp #$ff
+                bne +
+                lda #1                  ; end of the text: start again
+                sta scroll_pos
+                sta SCROLL_POS_HI
+                lda #$20
+                rts
++               cmp #$fe
+                bne +
+                lda score_p1
+                ora #$30
+                rts
++               cmp #$fd
+                bne +
+                lda score_p2
+                ora #$30
++               rts
+
+; $fe = player 1 score, $fd = player 2 score, $ff = end
+                .enc "screen"
+scroll_long     .text "     C&L presents: THE DUEL - written by Carlo & Lorenzo Barazzetta"
+                .text " - Made in Italy - Original game (c) 1985 - New A.I. version (c) 2026"
+                .text " - made with Claude Code"
+                .text "               ", $fe, "to", $fd, "            ", $ff
+                .enc "none"
 
 ; The lines, 16 characters each, centred by hand.
                 .enc "tiny"

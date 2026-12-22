@@ -1831,7 +1831,12 @@ next_round      pla                            ; 18A0
                 pla                            ; 18A1
                 nop                            ; 18A2
                 nop                            ; 18A3
+                .if NEWVER
+                lda #WINSCORE
+                .cerror * != $18a6, "patch has the wrong length"
+                .else
                 lda #$09                       ; 18A4
+                .endif
                 cmp score_p1                   ; 18A6
                 beq l_18ae                     ; 18A8
                 cmp score_p2                   ; 18AA
@@ -1907,7 +1912,12 @@ l_191d          jmp next_round                 ; 191D
 ; when the match is over (a score of 9) scrolls the text on the bottom row
 scroll_update   lda scroll_hold                ; 1930
                 bne l_198d                     ; 1932
+                .if NEWVER
+                lda #WINSCORE
+                .cerror * != $1936, "patch has the wrong length"
+                .else
                 lda #$09                       ; 1934
+                .endif
                 cmp score_p1                   ; 1936
                 beq l_1943                     ; 1938
                 cmp score_p2                   ; 193A
@@ -1929,6 +1939,11 @@ l_1952          lda $53cc,x                    ; 1952
                 cpx #$11                       ; 1959
                 bne l_1952                     ; 195B
                 .fill 3, $ea                   ; 195D  nop x3
+                .if NEWVER
+                jsr scroll_next
+                .fill $1984 - *, $ea
+                .cerror * != $1984, "patch has the wrong length"
+                .else
                 inc scroll_pos                 ; 1960
                 lda scroll_pos                 ; 1962
                 and #$7f                       ; 1964
@@ -1948,6 +1963,7 @@ l_1972          cmp #$7a                       ; 1972
                 bne l_1984                     ; 197E
 l_1980          tax                            ; 1980
                 lda scroll_text,x              ; 1981
+                .endif
 l_1984          sta $53dc                      ; 1984
                 .fill 6, $ea                   ; 1987  nop x6
 l_198d          jmp loop_delay                 ; 198D

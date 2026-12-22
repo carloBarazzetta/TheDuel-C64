@@ -86,6 +86,10 @@ PATCHES.update({
                                ".fill $0c60 - *, $ea"]),
     0x1075: (3, ["jmp ai_hook"]),                           # at every loop pass: computer decisions
     0x18AE: (3, ["jmp splash_menu"]),                       # end of match: back to the menu
+    0x18A4: (2, ["lda #WINSCORE"]),                         # points that end the match (9 unless overridden for testing)
+    0x1934: (2, ["lda #WINSCORE"]),
+    0x1960: (0x1984 - 0x1960, ["jsr scroll_next",          # end-of-match scroller: longer text (credits.asm)
+                               ".fill $1984 - *, $ea"]),
     0x1A85: (0x1F40 - 0x1A85, ['.include "newcode.asm"',    # free space: new code
                                '.cerror * > $1f40, "new code too long"',
                                ".fill $1f40 - *, 0"]),

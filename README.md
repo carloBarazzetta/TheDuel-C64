@@ -69,7 +69,7 @@ The script first assembles the original and checks that it is identical to the p
 ## Credits
 
 - Original game (1985): Carlo and Lorenzo Barazzetta.
-- 2026 version: Carlo Barazzetta. The disassembly, the new code and the new music were developed with the help of an AI coding assistant; the splash picture was generated with AI tools and converted to C64 graphics.
+- 2026 version: Carlo Barazzetta. The disassembly, the new code and the new music were made with [Claude Code](https://claude.com/claude-code); the splash picture was generated with AI tools and converted to C64 graphics.
 
 ## License
 

@@ -19,6 +19,8 @@ MODES           = 4             ; 0 = two players, 1-3 = against the computer
 
                 .weak
 AUTOMODE        = 0             ; for testing only: -D AUTOMODE=n skips the menu and starts in mode n
+SCROLLTEST      = 0             ; for testing only: -D SCROLLTEST=1 shows the end-of-match scroller right away
+WINSCORE        = 9             ; points needed to win the match (-D WINSCORE=1 to test the end of the match)
                 .endweak
 AI_EVERY          = 8             ; the computer decides once every AI_EVERY passes of the main loop
 
@@ -58,7 +60,12 @@ joy2_read       lda game_mode
                 rts
 
 ; Called at every pass of the main loop, between the P1 state and the P2 state.
-ai_hook         lda game_mode
+ai_hook
+                .if SCROLLTEST          ; testing only: the end-of-match scroller runs from the start
+                lda #9
+                sta score_p1
+                .endif
+                lda game_mode
                 beq +
                 jsr ai_think
 +               jmp main_p2
@@ -390,6 +397,9 @@ setptr          .macro src, dst
 splash_install  lda installed
                 bne +
                 inc installed
+                #setptr credits_src, CREDITS_BASE       ; first: in the file this block reaches past $5c00,
+                ldx #>(CREDITS_SIZE + 255)              ; where the splash matrix is about to be copied
+                jsr copy_pages
                 #setptr koala_bitmap, SPLASH_BITMAP
                 ldx #32
                 jsr copy_pages
@@ -401,9 +411,6 @@ splash_install  lda installed
                 jsr copy_pages
                 lda koala_bg
                 sta splash_bg
-                #setptr credits_src, CREDITS_BASE
-                ldx #>(CREDITS_SIZE + 255)
-                jsr copy_pages
 +               rts
 
 ; ---------------------------------------------------------------------------
@@ -434,6 +441,7 @@ splash_menu     sei
                 sta $d016
                 jsr label_cfg           ; menu label sprites (credits.asm)
                 jsr cred_init           ; rotating texts under the title
+                jsr mus_reset           ; the tune starts again from the top
                 jsr draw_label
                 lda #$00
                 sta $d417               ; no filter
