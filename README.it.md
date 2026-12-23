@@ -1,6 +1,6 @@
 # The Duel
 
-*[Read in English](README.md)*
+*[Read in English](README.md)* · **Sito web: [ethea.it/docs/theduelc64](https://ethea.it/docs/theduelc64/)** — la storia del gioco, istruzioni e download
 
 Un duello western per **Commodore 64**, scritto nel 1985 da due fratelli, Carlo e Lorenzo Barazzetta (C&L), e rinnovato nel 2026 con una schermata iniziale, un avversario guidato dal computer e una nuova colonna sonora.
 
