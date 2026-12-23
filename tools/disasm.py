@@ -79,6 +79,10 @@ NAMES = {
 # The new lines must take up exactly the same number of bytes.
 JOY2_READS = [0x0F60, 0x0F8C, 0x0FA0, 0x0FB8, 0x0FD0, 0x1040, 0x104B, 0x10F3, 0x1133, 0x1163, 0x1250, 0x1910]
 PATCHES = {a: (3, ["jsr joy2_read"]) for a in JOY2_READS}   # real joystick 2 or the computer's
+# Player 1 joystick reads: untouched in the game, replaced by a scripted player only in the
+# demo build (-D DEMO=1), which is used to capture screenshots and animations.
+JOY1_READS = [0x0ED0, 0x0EFC, 0x0F14, 0x0F28, 0x0F40, 0x1020, 0x102B, 0x10D3, 0x1113, 0x1153, 0x1180, 0x1890]
+PATCHES.update({a: (3, [".if DEMO", "jsr joy1_read", ".else", "lda CIA1_PRB", ".endif"]) for a in JOY1_READS})
 PATCHES.update({
     0x0897: (1, [".byte $00"]),                             # SID: no voice goes through the filter
     0x08F0: (0x0C60 - 0x08F0, ['.include "music.asm"',      # new soundtrack in place of the old player
@@ -459,6 +463,10 @@ for a, (mn, mode, val) in code.items():
         used_hw.add(val)
 for a in sorted(used_hw):
     w("%-15s = $%04x" % (HW[a], a))
+w("")
+w("                .weak")
+w("DEMO            = 0             ; -D DEMO=1: player 1 is scripted too (see newcode.asm)")
+w("                .endweak")
 w("")
 w("; zero page variables")
 ZP_MARK = len(out)

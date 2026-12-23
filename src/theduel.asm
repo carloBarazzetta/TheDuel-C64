@@ -75,6 +75,10 @@ KERNAL_IRQ_EXIT = $ea7e
 KERNAL_CHROUT   = $ffd2
 CPU_NMI_VEC     = $fffa
 
+                .weak
+DEMO            = 0             ; -D DEMO=1: player 1 is scripted too (see newcode.asm)
+                .endweak
+
 ; zero page variables
 score_p1        = $02
 score_p2        = $03
@@ -622,9 +626,19 @@ l_0eca          dey                            ; 0ECA
                 bne l_0eca                     ; 0ECB
                 jmp main_loop                  ; 0ECD
 
+                .if NEWVER
+p1_move
+                .if DEMO
+                jsr joy1_read
+                .else
+                lda CIA1_PRB
+                .endif
+                .cerror * != $0ed3, "patch has the wrong length"
+                .else
 
 ; player 1: movement with the joystick in port 1 (slowed down by p1_delay) and leg animation
 p1_move         lda CIA1_PRB                   ; 0ED0
+                .endif
                 and #$0f                       ; 0ED3
                 eor #$0f                       ; 0ED5
                 bne l_0ede                     ; 0ED7
@@ -646,7 +660,16 @@ l_0ef3          dec p1_move_timer              ; 0EF3
 
 l_0ef8          lda p1_delay                   ; 0EF8
                 sta p1_move_timer              ; 0EFA
+                .if NEWVER
+                .if DEMO
+                jsr joy1_read
+                .else
+                lda CIA1_PRB
+                .endif
+                .cerror * != $0eff, "patch has the wrong length"
+                .else
                 lda CIA1_PRB                   ; 0EFC
+                .endif
                 and #$01                       ; 0EFF
                 bne l_0f14                     ; 0F01
                 lda VIC_SPR0_Y                 ; 0F03
@@ -655,7 +678,17 @@ l_0ef8          lda p1_delay                   ; 0EF8
                 dec VIC_SPR0_Y                 ; 0F0A
                 dec VIC_SPR1_Y                 ; 0F0D
                 .fill 4, $ea                   ; 0F10  nop x4
+                .if NEWVER
+l_0f14
+                .if DEMO
+                jsr joy1_read
+                .else
+                lda CIA1_PRB
+                .endif
+                .cerror * != $0f17, "patch has the wrong length"
+                .else
 l_0f14          lda CIA1_PRB                   ; 0F14
+                .endif
                 and #$02                       ; 0F17
                 bne l_0f28                     ; 0F19
                 lda VIC_SPR0_Y                 ; 0F1B
@@ -663,7 +696,17 @@ l_0f14          lda CIA1_PRB                   ; 0F14
                 beq l_0f28                     ; 0F20
                 inc VIC_SPR1_Y                 ; 0F22
                 inc VIC_SPR0_Y                 ; 0F25
+                .if NEWVER
+l_0f28
+                .if DEMO
+                jsr joy1_read
+                .else
+                lda CIA1_PRB
+                .endif
+                .cerror * != $0f2b, "patch has the wrong length"
+                .else
 l_0f28          lda CIA1_PRB                   ; 0F28
+                .endif
                 and #$04                       ; 0F2B
                 bne l_0f3c                     ; 0F2D
                 lda VIC_SPR0_X                 ; 0F2F
@@ -672,7 +715,16 @@ l_0f28          lda CIA1_PRB                   ; 0F28
                 dec VIC_SPR0_X                 ; 0F36
                 dec VIC_SPR1_X                 ; 0F39
 l_0f3c          .fill 4, $ea                   ; 0F3C  nop x4
+                .if NEWVER
+                .if DEMO
+                jsr joy1_read
+                .else
+                lda CIA1_PRB
+                .endif
+                .cerror * != $0f43, "patch has the wrong length"
+                .else
                 lda CIA1_PRB                   ; 0F40
+                .endif
                 and #$08                       ; 0F43
                 bne l_0f54                     ; 0F45
                 lda VIC_SPR0_X                 ; 0F47
@@ -777,14 +829,34 @@ l_0fe4          .fill 11, $ea                  ; 0FE4  nop x11
                 .byte $00,$00,$00,$00,$00,$00,$00,$00 ; 1008  ........
                 .byte $00,$00,$00,$00,$00,$00,$00,$00 ; 1010  ........
                 .byte $00,$00,$00,$00,$00,$00,$00,$00 ; 1018  ........
+                .if NEWVER
+p1_aim
+                .if DEMO
+                jsr joy1_read
+                .else
+                lda CIA1_PRB
+                .endif
+                .cerror * != $1023, "patch has the wrong length"
+                .else
 
 ; player 1: picks the aiming frame: straight $29, up $2a, down $2b
 p1_aim          lda CIA1_PRB                   ; 1020
+                .endif
                 and #$01                       ; 1023
                 bne l_102b                     ; 1025
                 lda #$2a                       ; 1027
                 bne l_1038                     ; 1029
+                .if NEWVER
+l_102b
+                .if DEMO
+                jsr joy1_read
+                .else
+                lda CIA1_PRB
+                .endif
+                .cerror * != $102e, "patch has the wrong length"
+                .else
 l_102b          lda CIA1_PRB                   ; 102B
+                .endif
                 and #$02                       ; 102E
                 bne l_1036                     ; 1030
                 lda #$2b                       ; 1032
@@ -879,7 +951,16 @@ p2_state_hi     .byte >p2_st_normal,>p2_st_aim_mid,>p2_st_aim_up,>p2_st_aim_down
 
 ; P1 state $2c, gun empty: moves; each fire press loads one bullet
 p1_st_empty     jsr p1_move                    ; 10D0
+                .if NEWVER
+                .if DEMO
+                jsr joy1_read
+                .else
+                lda CIA1_PRB
+                .endif
+                .cerror * != $10d6, "patch has the wrong length"
+                .else
                 lda CIA1_PRB                   ; 10D3
+                .endif
                 and #$10                       ; 10D6
                 beq l_10db                     ; 10D8
                 rts                            ; 10DA
@@ -924,7 +1005,16 @@ l_10fb          inc P2_STATE                   ; 10FB
 
 ; P1 state $2d: waits for fire to be released; with 6 bullets goes back to state $28
 p1_st_loading   jsr p1_move                    ; 1110
+                .if NEWVER
+                .if DEMO
+                jsr joy1_read
+                .else
+                lda CIA1_PRB
+                .endif
+                .cerror * != $1116, "patch has the wrong length"
+                .else
                 lda CIA1_PRB                   ; 1113
+                .endif
                 and #$10                       ; 1116
                 bne l_111b                     ; 1118
                 rts                            ; 111A
@@ -973,7 +1063,16 @@ l_1148          lda #$34                       ; 1148
 
 ; P1 state $28, gun loaded: moves; pressing fire starts aiming
 p1_st_normal    jsr p1_move                    ; 1150
+                .if NEWVER
+                .if DEMO
+                jsr joy1_read
+                .else
+                lda CIA1_PRB
+                .endif
+                .cerror * != $1156, "patch has the wrong length"
+                .else
                 lda CIA1_PRB                   ; 1153
+                .endif
                 and #$10                       ; 1156
                 beq l_115b                     ; 1158
                 rts                            ; 115A
@@ -1010,7 +1109,16 @@ p1_aim_check    lda VIC_SPR_ENA                ; 1170
                 jmp p1_move                    ; 117A
 
 l_117d          .fill 3, $ea                   ; 117D  nop x3
+                .if NEWVER
+                .if DEMO
+                jsr joy1_read
+                .else
+                lda CIA1_PRB
+                .endif
+                .cerror * != $1183, "patch has the wrong length"
+                .else
                 lda CIA1_PRB                   ; 1180
+                .endif
                 and #$10                       ; 1183
                 bne l_118f                     ; 1185
                 pla                            ; 1187
@@ -1817,7 +1925,17 @@ l_1872          lda txt_press_fire,x           ; 1872
 txt_press_fire  .byte $50,$12,$05,$13,$13,$20,$06,$09 ; 1880  Press fi
                 .byte $12,$05,$00,$00          ; 1888  re..
 l_188c          .fill 4, $ea                   ; 188C  nop x4
+                .if NEWVER
+l_1890
+                .if DEMO
+                jsr joy1_read
+                .else
+                lda CIA1_PRB
+                .endif
+                .cerror * != $1893, "patch has the wrong length"
+                .else
 l_1890          lda CIA1_PRB                   ; 1890
+                .endif
                 and #$10                       ; 1893
                 beq next_round                 ; 1895
                 .fill 4, $ea                   ; 1897  nop x4

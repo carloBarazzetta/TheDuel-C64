@@ -71,6 +71,9 @@ ai_hook
                 lda #9
                 sta score_p1
                 .endif
+                .if DEMO
+                jsr demo_think
+                .endif
                 lda game_mode
                 beq +
                 jsr ai_think
@@ -82,7 +85,11 @@ ai_hook
 ai_think        lda P2_STATE
                 cmp #$3b
                 bne +
+                .if DEMO
+                lda demo_joy
+                .else
                 lda CIA1_PRB            ; computer down: it is the human, with their fire button,
+                .endif
                 sta ai_joy              ; who starts the next round
                 lda #$ff
                 sta ai_hmask

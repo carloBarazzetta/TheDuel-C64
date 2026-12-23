@@ -488,5 +488,75 @@ tiny_font       #glyph %00000,%00000,%00000,%00000,%00000,%00000,%00000 ; space
                 .byte 0, 0, 0, %000011, 0, 0, 0, 0                      ; left half of the dash
                 .byte 0, 0, 0, %110000, 0, 0, 0, 0                      ; right half of the dash
 
+
+                .if DEMO
+; ---------------------------------------------------------------------------
+; Demo build only (-D DEMO=1, with AUTOMODE): player 1 is driven by this small
+; script instead of the joystick, so that screenshots and animations of a
+; match can be captured automatically. It lines up with the computer, loads,
+; aims and shoots; it never dodges.
+; ---------------------------------------------------------------------------
+demo_div        .byte 1
+demo_timer      .byte 0
+demo_flip       .byte 0
+demo_joy        .byte $ff
+
+joy1_read       lda demo_joy
+                rts
+
+demo_think      dec demo_div
+                bne dm_rts
+                lda #8
+                sta demo_div
+                jsr ai_delta
+                lda demo_flip
+                eor #1
+                sta demo_flip
+                lda demo_timer
+                beq +
+                dec demo_timer
++               ldy #$ff
+                lda P1_STATE
+                cmp #$28
+                beq dm_normal
+                cmp #$2c
+                bcc dm_aim              ; $29-$2b
+                beq dm_pulse            ; gun empty: tap fire to load
+                cmp #$2f
+                bne dm_set              ; loading or hit: nothing
+                lda demo_flip           ; down: tap fire for the next round
+                beq dm_set
+                ldy #$ef
+                bne dm_set
+dm_aim          lda VIC_SPR_ENA
+                and #$40
+                bne dm_track            ; own bullet in flight: just move
+                lda demo_timer
+                beq dm_set              ; release: the shot goes off
+                ldy #$ef
+                bne dm_set
+dm_normal       lda demo_timer
+                bne dm_track
+                lda ai_dmag
+                cmp #16
+                bcs dm_track
+                lda #12
+                sta demo_timer
+                ldy #$ef
+                bne dm_set
+dm_pulse        lda demo_flip
+                beq dm_track
+                ldy #$ef
+                bne dm_set
+dm_track        lda ai_dmag
+                cmp #6
+                bcc dm_set
+                ldy #$fd                ; above the computer's line: down
+                lda ai_dneg
+                beq dm_set
+                ldy #$fe
+dm_set          sty demo_joy
+dm_rts          rts
+                .endif
                 .here
 CREDITS_SIZE    = * - credits_src
