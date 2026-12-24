@@ -13,7 +13,7 @@ A western duel for the **Commodore 64**, written in 1985 by two brothers, Carlo 
 
 We wrote The Duel in 6502 machine code in 1985, as teenagers, on a Commodore 64. The game was later licensed to an Italian publisher, which released it on tape in a reworked version.
 
-Forty years later the original assembly source was long gone: all that was left was a disk image. This project starts from that disk, with **our own original version** of the game. The program was disassembled back into a source that reassembles into a byte-for-byte identical copy of the 1985 original, and the new features were then added on top of it.
+There never was an assembly source: we wrote the game by hand, directly in machine code, in an editor of our own. Forty years later all we had was a disk image. This project starts from that disk, with **our own original version** of the game. The program was disassembled back into a source that reassembles into a byte-for-byte identical copy of the 1985 original, and the new features were then added on top of it.
 
 ## What is new in the 2026 version
 

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this folder is
 
-Renewal project for **The Duel**, a Commodore 64 game written in 1985 by Carlo and Lorenzo Barazzetta (C&L). The original assembly source no longer exists: work is done on the disassembly obtained from the disk image. The repository is on GitHub: `carloBarazzetta/TheDuel-C64` (private while in progress, to be made public once finished). The user works in Italian; everything in the repository (source comments, tool messages, documentation) is in English.
+Renewal project for **The Duel**, a Commodore 64 game written in 1985 by Carlo and Lorenzo Barazzetta (C&L). An assembly source **never existed** (do not write that it was lost): the authors, who had learned on the Amico 2000, hand-assembled the game and typed the bytes into an editor of their own, and drew the sprites on squared paper. So work is done on the disassembly obtained from the disk image. The repository is on GitHub: `carloBarazzetta/TheDuel-C64` (private while in progress, to be made public once finished). The user works in Italian; everything in the repository (source comments, tool messages, documentation) is in English.
 
 ## Commands
 

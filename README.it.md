@@ -13,7 +13,7 @@ Un duello western per **Commodore 64**, scritto nel 1985 da due fratelli, Carlo 
 
 Abbiamo scritto The Duel in linguaggio macchina 6502 nel 1985, da ragazzi, su un Commodore 64. Il gioco fu poi concesso in licenza a un editore italiano, che lo pubblicò su cassetta in una versione rimaneggiata.
 
-Quarant'anni dopo il sorgente assembly originale non esisteva più: restava solo un'immagine disco. Questo progetto parte da quel disco, con la **nostra versione originale** del gioco. Il programma è stato disassemblato fino a riottenere un sorgente che, riassemblato, dà una copia identica byte per byte all'originale del 1985; le novità sono state aggiunte sopra quel sorgente.
+Un sorgente assembler non è mai esistito: il gioco lo abbiamo scritto a mano, direttamente in linguaggio macchina, in un editor fatto da noi. Quarant'anni dopo avevamo solo un'immagine disco. Questo progetto parte da quel disco, con la **nostra versione originale** del gioco. Il programma è stato disassemblato fino a riottenere un sorgente che, riassemblato, dà una copia identica byte per byte all'originale del 1985; le novità sono state aggiunte sopra quel sorgente.
 
 ## Le novità della versione 2026
 
