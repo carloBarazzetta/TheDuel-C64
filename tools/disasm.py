@@ -84,10 +84,14 @@ PATCHES = {a: (3, ["jsr joy2_read"]) for a in JOY2_READS}   # real joystick 2 or
 JOY1_READS = [0x0ED0, 0x0EFC, 0x0F14, 0x0F28, 0x0F40, 0x1020, 0x102B, 0x10D3, 0x1113, 0x1153, 0x1180, 0x1890]
 PATCHES.update({a: (3, ["jsr joy1_read"]) for a in JOY1_READS})
 PATCHES.update({
-    0x0897: (1, [".byte $00"]),                             # SID: no voice goes through the filter
-    0x08F0: (0x0C60 - 0x08F0, ['.include "music.asm"',      # new soundtrack in place of the old player
+    0x0897: (1, [".byte ORIGLOOK ? $82 : $00"]),                           # SID: no voice goes through the filter
+    0x08F0: (0x0C60 - 0x08F0, ['.if ORIGLOOK',              # (the 1985 player and tune, see ORIGLOOK)
+                               '.binary "../original/theduel.prg", $08f0 - $0801 + 2, $0c60 - $08f0',
+                               '.else',
+                               '.include "music.asm"',      # new soundtrack in place of the old player
                                '.cerror * > $0c60, "music too long"',
-                               ".fill $0c60 - *, $ea"]),
+                               ".fill $0c60 - *, $ea",
+                               '.endif']),
     0x1075: (3, ["jmp ai_hook"]),                           # at every loop pass: computer decisions
     0x18AE: (3, ["jmp splash_menu"]),                       # end of match: back to the menu
     0x18A4: (2, ["lda #WINSCORE"]),                         # points that end the match (9 unless overridden for testing)
@@ -463,6 +467,10 @@ for a, (mn, mode, val) in code.items():
         used_hw.add(val)
 for a in sorted(used_hw):
     w("%-15s = $%04x" % (HW[a], a))
+w("")
+w("                .weak")
+w("ORIGLOOK        = 0             ; -D ORIGLOOK=1: the 1985 game playing by itself, for captures (see credits.asm)")
+w("                .endweak")
 w("")
 w("; zero page variables")
 ZP_MARK = len(out)

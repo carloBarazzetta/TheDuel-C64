@@ -202,7 +202,9 @@ draw_label      lda cred_text
                 rts
 
 ; Restarts the tune from its first bar (called with interrupts off).
-mus_reset       lda #0
+mus_reset
+                .if !ORIGLOOK
+                lda #0
                 sta mus_bar
                 sta mus_step
                 sta mel_pos
@@ -214,6 +216,7 @@ mus_reset       lda #0
                 lda #1
                 sta mus_tempo
                 sta mel_dur
+                .endif
                 rts
 
 ; One step, once per frame.
@@ -615,6 +618,15 @@ p2_down_joy     lda #$ff
 splash_menu     sei
                 ldx #$ff
                 txs
+                .if ORIGLOOK            ; for captures only: no splash, no menu and the 1985 music;
+                lda #1                  ; the computer plays both sides, one round after the other
+                sta demo_on
+                lda #DEMO_P2_MODE
+                sta game_mode
+                lda #0
+                sta VIC_SPR_ENA
+                jmp game_init
+                .endif
                 lda #0
                 sta VIC_CTRL1
                 sta VIC_SPR_ENA

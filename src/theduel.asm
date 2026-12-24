@@ -75,6 +75,10 @@ KERNAL_IRQ_EXIT = $ea7e
 KERNAL_CHROUT   = $ffd2
 CPU_NMI_VEC     = $fffa
 
+                .weak
+ORIGLOOK        = 0             ; -D ORIGLOOK=1: the 1985 game playing by itself, for captures (see credits.asm)
+                .endweak
+
 ; zero page variables
 score_p1        = $02
 score_p2        = $03
@@ -157,7 +161,7 @@ sid_init        .byte $00,$00,$00,$02,$00,$00,$40,$00 ; 0880  ...b..@.
                 .byte $00,$00,$00,$00,$44,$b4,$00,$00 ; 0888  ....D...
                 .byte $00,$00,$00,$00,$fa,$00,$90 ; 0890  .......
                 .if NEWVER
-                .byte $00
+                .byte ORIGLOOK ? $82 : $00
                 .cerror * != $0898, "patch has the wrong length"
                 .else
                 .byte $82                      ; 0897  .
@@ -175,9 +179,13 @@ d_0898          .byte $3f,$00,$00,$00,$00,$00,$00,$00 ; 0898  ?.......
                 .byte $ea,$ea,$ea,$ea,$ea,$ea,$ea,$ea ; 08E8  ........
                 .if NEWVER
 irq_music
+                .if ORIGLOOK
+                .binary "../original/theduel.prg", $08f0 - $0801 + 2, $0c60 - $08f0
+                .else
                 .include "music.asm"
                 .cerror * > $0c60, "music too long"
                 .fill $0c60 - *, $ea
+                .endif
                 .cerror * != $0c60, "patch has the wrong length"
                 .else
 
