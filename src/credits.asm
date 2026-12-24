@@ -147,7 +147,8 @@ cred_cfg        ldx #3
 
 ; Clears the sprites, draws the fixed SELECT GAME TYPE line into the menu ones
 ; (above the mode label) and restarts from the first credits line.
-cred_init       lda #0
+cred_init       jsr demo_off
+                lda #0
                 tax
 -               sta CRED_SPRITES,x
                 sta LABEL_SPRITES,x
@@ -489,74 +490,213 @@ tiny_font       #glyph %00000,%00000,%00000,%00000,%00000,%00000,%00000 ; space
                 .byte 0, 0, 0, %110000, 0, 0, 0, 0                      ; right half of the dash
 
 
-                .if DEMO
 ; ---------------------------------------------------------------------------
-; Demo build only (-D DEMO=1, with AUTOMODE): player 1 is driven by this small
-; script instead of the joystick, so that screenshots and animations of a
-; match can be captured automatically. It lines up with the computer, loads,
-; aims and shoots; it never dodges.
+; Demo: after DEMOWAIT frames of menu with the joystick at rest a match starts
+; in which the computer drives both players. It goes back to the menu when
+; one of the two is killed, or when fire is pressed on either joystick.
 ; ---------------------------------------------------------------------------
-demo_div        .byte 1
-demo_timer      .byte 0
-demo_flip       .byte 0
-demo_joy        .byte $ff
+                .weak
+DEMOWAIT        = 1500          ; frames of menu before the demo (30 seconds); -D DEMOWAIT=n for testing
+                .endweak
+DEMO_P1_LEVEL   = 1             ; levels in the demo, 0-2: player 1...
+DEMO_P2_MODE    = 2             ; ...and player 2 as a game mode, 1-3
+DEMO_END        = 4             ; pause on the killed player, in units of 256 passes of the main loop
+DOWN_AUTO       = 10            ; computer down: it presses fire by itself after this many units (about 5 seconds)
 
-joy1_read       lda demo_joy
+demo_on         .byte 0         ; 1 = the demo is running
+demo_mode       .byte 0         ; the menu choice, put back after the demo
+menu_idle       .word DEMOWAIT
+down_time       .word 0         ; how long a player has been down
+
+; Player 1 joystick read: replaces every LDA $DC01 in the game.
+joy1_read       lda demo_on
+                bne +
+                lda CIA1_PRB
+                rts
++               lda p1ai.ai_joy
+                and p1ai.ai_hmask
                 rts
 
-demo_think      dec demo_div
-                bne dm_rts
-                lda #8
-                sta demo_div
-                jsr ai_delta
-                lda demo_flip
-                eor #1
-                sta demo_flip
-                lda demo_timer
+; Player 1 driven by the computer: the same code as player 2 (ai.asm).
+p1ai            .block
+SIDE            = 1
+OWN_STATE       = P1_STATE
+OWN_BASE        = $28
+OPP_STATE       = P2_STATE
+OPP_BASE        = $34
+OWN_X           = VIC_SPR0_X
+OWN_Y           = VIC_SPR0_Y
+OPP_X           = VIC_SPR2_X
+OPP_Y           = VIC_SPR2_Y
+OWN_BULLET      = $40           ; sprite 6
+OPP_BULLET      = $80           ; sprite 7
+OPP_BUL_X       = VIC_SPR7_X
+OPP_BUL_Y       = VIC_SPR7_Y
+OPP_BUL_DY      = b2_dy
+CACTUS_COL      = 10            ; its own cacti are in screen columns 10-15
+                .include "ai.asm"
+                .bend
+
+; Called from the menu loops in place of joy_release and menu_frame.
+menu_arm        lda #<DEMOWAIT
+                sta menu_idle
+                lda #>DEMOWAIT
+                sta menu_idle+1
+                jmp joy_release
+
+menu_tick       jsr menu_frame
+                lda menu_idle
+                bne +
+                dec menu_idle+1
++               dec menu_idle
+                lda menu_idle
+                ora menu_idle+1
+                bne dh_rts
+                lda game_mode           ; the demo starts
+                sta demo_mode
+                lda #DEMO_P2_MODE
+                sta game_mode
+                inc demo_on
+                jmp menu_go
+
+; Back in the menu (also with the RESTORE key): the demo is over.
+demo_off        lda demo_on
                 beq +
-                dec demo_timer
-+               ldy #$ff
+                lda #0
+                sta demo_on
+                lda demo_mode
+                sta game_mode
++               rts
+
+; Called at every pass of the main loop.
+demo_hook       lda P2_STATE
+                cmp #$3b
+                beq dh_down
                 lda P1_STATE
-                cmp #$28
-                beq dm_normal
-                cmp #$2c
-                bcc dm_aim              ; $29-$2b
-                beq dm_pulse            ; gun empty: tap fire to load
                 cmp #$2f
-                bne dm_set              ; loading or hit: nothing
-                lda demo_flip           ; down: tap fire for the next round
-                beq dm_set
-                ldy #$ef
-                bne dm_set
-dm_aim          lda VIC_SPR_ENA
-                and #$40
-                bne dm_track            ; own bullet in flight: just move
-                lda demo_timer
-                beq dm_set              ; release: the shot goes off
-                ldy #$ef
-                bne dm_set
-dm_normal       lda demo_timer
-                bne dm_track
-                lda ai_dmag
-                cmp #16
-                bcs dm_track
-                lda #12
-                sta demo_timer
-                ldy #$ef
-                bne dm_set
-dm_pulse        lda demo_flip
-                beq dm_track
-                ldy #$ef
-                bne dm_set
-dm_track        lda ai_dmag
-                cmp #6
-                bcc dm_set
-                ldy #$fd                ; above the computer's line: down
-                lda ai_dneg
-                beq dm_set
-                ldy #$fe
-dm_set          sty demo_joy
-dm_rts          rts
+                beq dh_down
+                lda #0                  ; nobody is down
+                sta down_time
+                sta down_time+1
+                beq +
+dh_down         inc down_time
+                bne +
+                inc down_time+1
++               lda demo_on
+                beq dh_rts
+                lda CIA1_PRB            ; demo: fire on either joystick goes back to the menu
+                and CIA1_PRA
+                and #$10
+                beq dh_exit
+                lda down_time+1
+                cmp #DEMO_END
+                bcs dh_exit
+                jmp p1ai.ai_think
+dh_exit         jmp splash_menu
+dh_rts          rts
+
+; Player 2 driven by the computer is down: the human starts the next round with
+; their fire button, or the computer does by itself after a while.
+p2_down_joy     lda #$ff
+                sta p2ai.ai_hmask
+                lda down_time+1
+                cmp #DOWN_AUTO
+                lda #$ef
+                bcs +
+                lda CIA1_PRB
++               sta p2ai.ai_joy
+                rts
+
+
+; ---------------------------------------------------------------------------
+; Shows the splash and lets the player pick the mode with the joystick in port 1:
+; up/down (or left/right) change the choice, fire starts the match.
+; ---------------------------------------------------------------------------
+splash_menu     sei
+                ldx #$ff
+                txs
+                lda #0
+                sta VIC_CTRL1
+                sta VIC_SPR_ENA
+                sta SID_V1_CTRL
+                sta SID_V2_CTRL
+                sta SID_V3_CTRL
+                sta VIC_SPR_XMSB
+                sta $d01b               ; sprites in front of the background
+                sta $d01c               ; single colour sprites
+                sta $d020
+                #setptr SPLASH_COLORS, COLOR_RAM
+                ldx #4
+                jsr copy_pages
+                lda splash_bg
+                sta $d021
+                lda #$78                ; matrix at $5c00, bitmap at $6000
+                sta $d018
+                lda #$18                ; multicolor
+                sta $d016
+                jsr label_cfg           ; menu label sprites (credits.asm)
+                jsr cred_init           ; rotating texts under the title
+                jsr mus_reset           ; the tune starts again from the top
+                jsr draw_label
+                lda #$00
+                sta $d417               ; no filter
+                lda #$0f
+                sta SID_VOLUME
+                cli                     ; the music (IRQ routine) plays in the menu too
+                lda #$3b                ; screen on, bitmap mode
+                sta VIC_CTRL1
+                lda #$ff
+                sta VIC_SPR_ENA
+                .if AUTOMODE != 0
+                lda #AUTOMODE
+                sta game_mode
+                jmp menu_start
                 .endif
+menu_wait       jsr menu_arm            ; joy_release, and the wait for the demo starts again
+-               jsr menu_tick           ; one frame: menu and credits sprites; starts the demo after a while
+                lda CIA1_PRB
+                and #$1f
+                cmp #$1f
+                beq -
+                tay
+                and #$10
+                beq menu_start
+                tya
+                and #$05                ; up or left: previous choice
+                cmp #$05
+                beq +
+                dec game_mode
+                dec game_mode
++               inc game_mode           ; down or right: next choice
+                lda game_mode
+                and #MODES-1
+                sta game_mode
+                jsr draw_label
+                jmp menu_wait
+
+menu_start      jsr joy_release
+menu_go         sei
+                lda #0
+                sta VIC_SPR_ENA
+                sta VIC_CTRL1
+                jmp game_init
+
+; Waits for joystick 1 to return to rest, with a debounce pause.
+joy_release     jsr +
+-               jsr menu_frame
+                lda CIA1_PRB
+                and #$1f
+                cmp #$1f
+                bne -
++               ldy #3                  ; three frames
+-               jsr menu_frame
+                dey
+                bne -
+                rts
+
+; sprite X,Y: 0-3 the menu texts, 4-7 their shadow
+menu_spr_pos    .byte 88, 206, 136, 206, 184, 206, 232, 206
+                .byte 90, 208, 138, 208, 186, 208, 234, 208
+
                 .here
 CREDITS_SIZE    = * - credits_src

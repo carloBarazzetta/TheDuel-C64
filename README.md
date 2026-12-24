@@ -20,6 +20,7 @@ Forty years later the original assembly source was long gone: all that was left 
 - **Splash screen** with a menu to choose the game type.
 - **Play against the computer**, with three difficulty levels: easy, medium and hard. The original could only be played by two people with two joysticks.
 - **New soundtrack** in spaghetti western style: a whistled melody over bass and drum.
+- A **demo**, computer against computer, starts by itself after 30 seconds in the menu.
 - The **RESTORE** key takes you back to the menu at any time.
 
 The game itself — graphics, rules and feel — is the 1985 one, untouched.

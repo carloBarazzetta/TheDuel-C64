@@ -20,6 +20,7 @@ Quarant'anni dopo il sorgente assembly originale non esisteva più: restava solo
 - **Schermata iniziale** con un menu per scegliere il tipo di gioco.
 - **Partita contro il computer**, con tre livelli di difficoltà: easy, medium e hard. L'originale si giocava solo in due, con due joystick.
 - **Nuova colonna sonora** in stile spaghetti western: una melodia fischiata su basso e batteria.
+- Una **demo**, computer contro computer, parte da sola dopo 30 secondi di menu.
 - Il tasto **RESTORE** riporta al menu in qualsiasi momento.
 
 Il gioco vero e proprio — grafica, regole e giocabilità — è quello del 1985, intatto.
